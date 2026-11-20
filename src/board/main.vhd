@@ -1,8 +1,8 @@
 -- Board top: Tang Nano 20K (GW2AR-18C)
 --
--- clk_calc (135 MHz): UART → commands → mandelbrot_core write path
--- pclk (25.2 MHz): video readout → palette → HDMI 640x480@60
--- Frame buffer is 320x240 BSRAM; video repeats pixels/lines 2x
+-- clk_calc (135 MHz): UART RX @ 8.4 Mbaud → commands → mandelbrot_core
+-- pclk (25.2 MHz): video readout / frame dump TX (muxed BSRAM read) → HDMI
+-- Frame buffer is 320x240 BSRAM; video repeats pixels/lines 2x; dump yields video
 
 LIBRARY ieee;
 	USE ieee.std_logic_1164.ALL;
@@ -12,13 +12,14 @@ LIBRARY ieee;
 
 ENTITY main IS
 	PORT (
-		clk_27		: IN    std_logic;
-		uart_rx       : IN    std_logic;
-		led           : OUT   std_logic_vector(5 DOWNTO 0);  -- active low
-		tmds_clk_p	: OUT   std_logic;
-		tmds_clk_n	: OUT   std_logic;
-		tmds_d_p      : OUT   std_logic_vector(2 DOWNTO 0);
-		tmds_d_n      : OUT   std_logic_vector(2 DOWNTO 0)
+		clk_27     : IN    std_logic;
+		uart_rx    : IN    std_logic;
+		uart_tx    : OUT   std_logic;
+		led        : OUT   std_logic_vector(5 DOWNTO 0); -- active low
+		tmds_clk_p : OUT   std_logic;
+		tmds_clk_n : OUT   std_logic;
+		tmds_d_p   : OUT   std_logic_vector(2 DOWNTO 0);
+		tmds_d_n   : OUT   std_logic_vector(2 DOWNTO 0)
 	);
 END ENTITY main;
 
@@ -30,12 +31,18 @@ ARCHITECTURE structural OF main IS
 	CONSTANT calc_fbdiv  : integer := 44;
 	CONSTANT calc_odiv   : integer := 4;
 	CONSTANT clk_calc_hz : natural := 135_000_000;
+	CONSTANT clk_pix_hz  : natural := 25_200_000;
+	-- BL616 UART spec is 10 Mbps. 8.4 Mbaud is the highest rate at or
+	-- under that: pclk/3 is exact, clk_calc/16 is 0.45% fast.
+	CONSTANT uart_baud : natural := 8_400_000;
 
 	CONSTANT res_h    : natural := 320;
 	CONSTANT res_v    : natural := 240;
 	CONSTANT max_iter : natural := 255;
 	CONSTANT w_data   : natural := 8;
 	CONSTANT w_zoom   : natural := bits_of(zoom_max);
+	CONSTANT w_addr   : natural := bits_of(res_h * res_v - 1);
+	CONSTANT mem_size : natural := res_h * res_v;
 
 	COMPONENT clkdiv IS
 		GENERIC (
@@ -50,9 +57,9 @@ ARCHITECTURE structural OF main IS
 		);
 	END COMPONENT clkdiv;
 
-	SIGNAL clk_calc, lock_calc	: std_logic;
-	SIGNAL clk_ser,  lock_ser     : std_logic;
-	SIGNAL pclk                   : std_logic;
+	SIGNAL clk_calc, lock_calc : std_logic;
+	SIGNAL clk_ser,  lock_ser  : std_logic;
+	SIGNAL pclk                : std_logic;
 
 	SIGNAL por_cnt      : unsigned(15 DOWNTO 0);
 	SIGNAL por          : std_logic;
@@ -65,16 +72,33 @@ ARCHITECTURE structural OF main IS
 	SIGNAL inc_x,    dec_x    : std_logic;
 	SIGNAL inc_y,    dec_y    : std_logic;
 	SIGNAL inc_zoom, dec_zoom : std_logic;
-	SIGNAL cmd_reset          : std_logic;
-	SIGNAL sched_valid        : std_logic;
+	SIGNAL cmd_reset   : std_logic;
+	SIGNAL sched_valid : std_logic;
+	SIGNAL cmd_dump    : std_logic;
+
+	SIGNAL dump_active    : std_logic;
+	SIGNAL dump_tog       : std_logic;
+	SIGNAL dump_tog_pix   : std_logic_vector(2 DOWNTO 0);
+	SIGNAL dump_start_pix : std_logic;
+	SIGNAL dump_act_calc  : std_logic_vector(1 DOWNTO 0);
+	SIGNAL rst_calc_pix   : std_logic_vector(1 DOWNTO 0);
+	SIGNAL rst_dump       : std_logic;
+	SIGNAL dump_rd_en     : std_logic;
+	SIGNAL dump_rd_addr   : unsigned(w_addr - 1 DOWNTO 0);
+	SIGNAL tx_start       : std_logic;
+	SIGNAL tx_data        : std_logic_vector(7 DOWNTO 0);
+	SIGNAL tx_busy        : std_logic;
 
 	SIGNAL zoom      : unsigned(w_zoom - 1 DOWNTO 0);
 	SIGNAL heartbeat : unsigned(26 DOWNTO 0);
 
-	SIGNAL rd_en   : std_logic;
-	SIGNAL rd_row  : unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
-	SIGNAL rd_col  : unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
-	SIGNAL rd_data : std_logic_vector(w_data - 1 DOWNTO 0);
+	SIGNAL vid_rd_en : std_logic;
+	SIGNAL vid_rd_row : unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
+	SIGNAL vid_rd_col : unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
+	SIGNAL rd_en      : std_logic;
+	SIGNAL rd_row     : unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
+	SIGNAL rd_col     : unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
+	SIGNAL rd_data    : std_logic_vector(w_data - 1 DOWNTO 0);
 
 	SIGNAL rgb    : std_logic_vector(23 DOWNTO 0);
 	SIGNAL h_sync : std_logic;
@@ -88,10 +112,10 @@ BEGIN
 	---------------------------------------------------------------------------
 	PLL_CALC : ENTITY work.pll
 		GENERIC MAP (
-			fclkin       => "27",
-			idiv_sel     => CALC_IDIV,
-			fbdiv_sel	=> CALC_FBDIV,
-			odiv_sel     => CALC_ODIV
+			fclkin    => "27",
+			idiv_sel  => CALC_IDIV,
+			fbdiv_sel => CALC_FBDIV,
+			odiv_sel  => CALC_ODIV
 		)
 		PORT MAP (
 			clkin  => clk_27,
@@ -102,10 +126,10 @@ BEGIN
 	-- 126 MHz = 5x pixel clock (VCO = 504 MHz)
 	PLL_SER : ENTITY work.pll
 		GENERIC MAP (
-			fclkin       => "27",
-			idiv_sel     => 2,
-			fbdiv_sel	=> 13,
-			odiv_sel     => 4
+			fclkin    => "27",
+			idiv_sel  => 2,
+			fbdiv_sel => 13,
+			odiv_sel  => 4
 		)
 		PORT MAP (
 			clkin  => clk_27,
@@ -167,12 +191,78 @@ BEGIN
 
 	rst_pix <= rst_pix_sync(1);
 
+	-- calc rst → pclk (so 'r' aborts a stuck dump)
+	PROCESS (pclk) IS
+	BEGIN
+
+		IF RISING_EDGE(pclk) THEN
+			IF (rst_pix = '1') THEN
+				rst_calc_pix <= (OTHERS => '1');
+			ELSE
+				rst_calc_pix <= rst_calc_pix(0) & rst;
+			END IF;
+		END IF;
+
+	END PROCESS;
+
+	-- Only pixel-domain reset for TX/dump (calc rst was holding TX in reset
+	-- when synced poorly). 'r' still clears dump_tog on calc side.
+	rst_dump <= rst_pix;
+
+	-- cmd_dump (clk_calc) → one-cycle dump_start_pix (pclk) via toggle
+	-- Do NOT clear dump_tog on rst: 1→0 would look like another dump request.
+	PROCESS (clk_calc) IS
+	BEGIN
+
+		IF RISING_EDGE(clk_calc) THEN
+			IF (cmd_dump = '1') THEN
+				dump_tog <= NOT dump_tog;
+			END IF;
+		END IF;
+
+	END PROCESS;
+
+	PROCESS (pclk) IS
+	BEGIN
+
+		IF RISING_EDGE(pclk) THEN
+			IF (rst_dump = '1') THEN
+				dump_tog_pix <= (OTHERS => '0');
+			ELSE
+				dump_tog_pix <= dump_tog_pix(1 DOWNTO 0) & dump_tog;
+			END IF;
+		END IF;
+
+	END PROCESS;
+
+	dump_start_pix <= dump_tog_pix(2) XOR dump_tog_pix(1);
+
+	-- dump_active (pclk) → stall compute (clk_calc)
+	PROCESS (clk_calc) IS
+	BEGIN
+
+		IF RISING_EDGE(clk_calc) THEN
+			IF (rst = '1') THEN
+				dump_act_calc <= (OTHERS => '0');
+			ELSE
+				dump_act_calc <= dump_act_calc(0) & dump_active;
+			END IF;
+		END IF;
+
+	END PROCESS;
+
+	-- video yields BSRAM read while dumping (same pclk domain)
+	rd_en  <= dump_rd_en WHEN dump_active = '1' ELSE
+	          vid_rd_en;
+	rd_row <= vid_rd_row;
+	rd_col <= vid_rd_col;
+
 	---------------------------------------------------------------------------
-	-- UART → nav pulses
+	-- UART → nav pulses + frame dump TX
 	---------------------------------------------------------------------------
 	RX : ENTITY work.uart_rx
 		GENERIC MAP (
-			clk_hz => CLK_CALC_HZ, baud => 115_200
+			clk_hz => CLK_CALC_HZ, baud => UART_BAUD
 		)
 		PORT MAP (
 			clk   => clk_calc,
@@ -194,7 +284,39 @@ BEGIN
 			dec_y    => dec_y,
 			inc_zoom => inc_zoom,
 			dec_zoom => dec_zoom,
-			reset    => cmd_reset
+			reset    => cmd_reset,
+			dump     => cmd_dump
+		);
+
+	DUMP : ENTITY work.frame_dump
+		GENERIC MAP (
+			mem_size => MEM_SIZE,
+			w_data   => W_DATA
+		)
+		PORT MAP (
+			clk      => pclk,
+			rst      => rst_dump,
+			start    => dump_start_pix,
+			active   => dump_active,
+			rd_en    => dump_rd_en,
+			rd_addr  => dump_rd_addr,
+			rd_data  => rd_data,
+			tx_start => tx_start,
+			tx_data  => tx_data,
+			tx_busy  => tx_busy
+		);
+
+	TX : ENTITY work.uart_tx
+		GENERIC MAP (
+			clk_hz => CLK_PIX_HZ, baud => UART_BAUD
+		)
+		PORT MAP (
+			clk   => pclk,
+			rst   => rst_dump,
+			start => tx_start,
+			data  => tx_data,
+			busy  => tx_busy,
+			tx    => uart_tx
 		);
 
 	---------------------------------------------------------------------------
@@ -222,8 +344,11 @@ BEGIN
 			dec_zoom    => dec_zoom,
 			sched_valid => sched_valid,
 			zoom_out    => zoom,
+			dump_active => dump_act_calc(1),
 			clk_rd      => pclk,
 			rd_en       => rd_en,
+			rd_raw      => dump_active,
+			rd_addr_raw => dump_rd_addr,
 			rd_row      => rd_row,
 			rd_col      => rd_col,
 			rd_data     => rd_data
@@ -242,9 +367,10 @@ BEGIN
 		PORT MAP (
 			clk     => pclk,
 			rst     => rst_pix,
-			rd_en   => rd_en,
-			rd_row  => rd_row,
-			rd_col  => rd_col,
+			hold    => dump_active,
+			rd_en   => vid_rd_en,
+			rd_row  => vid_rd_row,
+			rd_col  => vid_rd_col,
 			rd_data => rd_data,
 			rgb     => rgb,
 			h_sync  => h_sync,
@@ -254,17 +380,17 @@ BEGIN
 
 	HDMI : ENTITY work.hdmi_tx
 		PORT MAP (
-			pclk          => pclk,
-			sclk          => clk_ser,
-			rst           => rst_pix,
-			rgb           => rgb,
-			de			=> de,
-			h_sync		=> h_sync,
-			v_sync		=> v_sync,
-			tmds_clk_p	=> tmds_clk_p,
-			tmds_clk_n	=> tmds_clk_n,
-			tmds_d_p      => tmds_d_p,
-			tmds_d_n      => tmds_d_n
+			pclk       => pclk,
+			sclk       => clk_ser,
+			rst        => rst_pix,
+			rgb        => rgb,
+			de         => de,
+			h_sync     => h_sync,
+			v_sync     => v_sync,
+			tmds_clk_p => tmds_clk_p,
+			tmds_clk_n => tmds_clk_n,
+			tmds_d_p   => tmds_d_p,
+			tmds_d_n   => tmds_d_n
 		);
 
 END ARCHITECTURE structural;

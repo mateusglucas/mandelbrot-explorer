@@ -30,7 +30,7 @@ ARCHITECTURE sim OF tb_mandelbrot_core IS
 	CONSTANT w_col         : natural                := bits_of(res_h - 1);
 	CONSTANT ratio_c       : signed(k - 1 DOWNTO 0) := to_signed(ratio_fp, k);
 
-	SIGNAL clk      : std_logic := '0';
+	SIGNAL clk      : std_logic                     := '0';
 	SIGNAL rst      : std_logic;
 	SIGNAL inc_x    : std_logic;
 	SIGNAL dec_x    : std_logic;
@@ -43,6 +43,8 @@ ARCHITECTURE sim OF tb_mandelbrot_core IS
 	SIGNAL rd_row   : unsigned(w_row - 1 DOWNTO 0);
 	SIGNAL rd_col   : unsigned(w_col - 1 DOWNTO 0);
 	SIGNAL rd_data  : std_logic_vector(w_data - 1 DOWNTO 0);
+
+	SIGNAL dump_active : std_logic := '0';
 
 BEGIN
 
@@ -71,8 +73,11 @@ BEGIN
 			dec_zoom    => dec_zoom,
 			sched_valid => OPEN,
 			zoom_out    => OPEN,
+			dump_active => dump_active,
 			clk_rd      => clk_rd,
 			rd_en       => rd_en,
+			rd_raw      => '0',
+			rd_addr_raw => (OTHERS => '0'),
 			rd_row      => rd_row,
 			rd_col      => rd_col,
 			rd_data     => rd_data
@@ -101,6 +106,8 @@ BEGIN
 
 				END LOOP;
 
+				rd_en <= '1';
+
 				FOR a IN 0 TO n_pix - 1 LOOP
 
 					rd_row <= to_unsigned(a / res_h, w_row);
@@ -118,6 +125,7 @@ BEGIN
 
 				END LOOP;
 
+				rd_en <= '0';
 			ELSIF run("nav_restarts") THEN
 				rst   <= '1';
 				WAIT UNTIL rising_edge(clk);
@@ -149,8 +157,8 @@ BEGIN
 					WAIT UNTIL rising_edge(clk);
 
 				END LOOP;
-
 				check(rd_data /= "XXX", "mem after nav still readable");
+				rd_en   <= '0';
 			END IF;
 
 		END LOOP;

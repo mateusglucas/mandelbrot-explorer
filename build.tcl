@@ -18,6 +18,8 @@ add_file src/compute/pixel_map.vhd
 add_file src/compute/navigator.vhd
 add_file src/compute/mandelbrot_core.vhd
 add_file src/uart/uart_rx.vhd
+add_file src/uart/uart_tx.vhd
+add_file src/uart/frame_dump.vhd
 add_file src/uart/commands.vhd
 add_file src/video/vga_sync.vhd
 add_file src/video/palette.vhd

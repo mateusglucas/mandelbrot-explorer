@@ -16,7 +16,7 @@ OPENFPGALOADER  ?= $(HOME)/openFPGALoader/build/openFPGALoader
 BITSTREAM       ?= impl/pnr/mandelbrot_explorer.fs
 BOARD           ?= tangnano20k
 PORT            ?= /dev/ttyUSB1
-BAUD            ?= 115200
+BAUD            ?= 8400000
 
 # análise rápida (sem IP Gowin: pll/hdmi)
 GHDL_SRCS ?= \
@@ -35,6 +35,8 @@ GHDL_SRCS ?= \
 	src/compute/navigator.vhd \
 	src/compute/mandelbrot_core.vhd \
 	src/uart/uart_rx.vhd \
+	src/uart/uart_tx.vhd \
+	src/uart/frame_dump.vhd \
 	src/uart/commands.vhd \
 	src/video/vga_sync.vhd \
 	src/video/palette.vhd \
@@ -45,10 +47,10 @@ PYTHON ?= $(UV) run python
 
 VSG_CFG ?= vsg.yaml
 
-.PHONY: help check analyze test test-vunit sync lint fmt build flash serial uart all clean
+.PHONY: help check analyze test test-vunit sync lint fmt build flash serial uart host all clean
 
 help:
-	@echo "targets: sync | test | check | lint | fmt | build | flash | serial | all | clean"
+	@echo "targets: sync | test | check | lint | fmt | build | flash | serial | host | all | clean"
 	@echo "  PORT=$(PORT)  BITSTREAM=$(BITSTREAM)"
 	@echo "  make test p=8"
 
@@ -95,6 +97,9 @@ $(BITSTREAM):
 # --- serial / navegação ---
 serial uart:
 	./tools/uart_nav.sh $(PORT)
+
+host:
+	$(PYTHON) tools/explorer_host.py --port $(PORT)
 
 all: build flash
 

@@ -32,6 +32,8 @@ ENTITY video IS
 	PORT (
 		clk : IN    std_logic;
 		rst : IN    std_logic;
+		-- when hold=1, release the BSRAM read port (frame dump)
+		hold    : IN    std_logic;
 		-- framebuffer coordinates; an external calc_addr maps them to a flat address
 		rd_en   : OUT   std_logic;
 		rd_row  : OUT   unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
@@ -99,7 +101,7 @@ BEGIN
 				hs_d   <= (OTHERS => '1');
 				vs_d   <= (OTHERS => '1');
 			ELSE
-				rd_en  <= '1';
+				rd_en  <= NOT hold;
 				rd_row <= fb_y;
 				rd_col <= fb_x;
 				de_d   <= de_d(3 DOWNTO 0) & de0;

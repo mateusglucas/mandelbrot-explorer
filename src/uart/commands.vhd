@@ -4,6 +4,7 @@
 --   d / right arrow  : inc_x          a / left arrow  : dec_x
 --   e / + / =        : inc_zoom       q / - / _       : dec_zoom
 --   r                : reset
+--   p                : dump framebuffer over UART TX
 -- Arrow keys arrive as ESC [ A/B/C/D
 
 LIBRARY ieee;
@@ -22,7 +23,8 @@ ENTITY commands IS
 		dec_y    : OUT   std_logic;
 		inc_zoom : OUT   std_logic;
 		dec_zoom : OUT   std_logic;
-		reset    : OUT   std_logic
+		reset    : OUT   std_logic;
+		dump     : OUT   std_logic
 	);
 END ENTITY commands;
 
@@ -48,6 +50,7 @@ BEGIN
 			inc_zoom <= '0';
 			dec_zoom <= '0';
 			reset    <= '0';
+			dump     <= '0';
 			IF (rst = '1') THEN
 				state <= s_normal;
 			ELSIF (valid = '1') THEN
@@ -92,6 +95,10 @@ BEGIN
 							WHEN CHARACTER'POS('r') | CHARACTER'POS('R') =>
 
 								reset <= '1';
+
+							WHEN CHARACTER'POS('p') | CHARACTER'POS('P') =>
+
+								dump <= '1';
 
 							WHEN OTHERS =>
 

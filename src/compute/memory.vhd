@@ -1,4 +1,5 @@
--- Dual-port frame buffer (calc write / video read)
+-- Dual-port frame buffer (calc write / video-or-dump read)
+-- Only one reader at a time: video yields the port while dumping.
 
 LIBRARY ieee;
 	USE ieee.std_logic_1164.ALL;

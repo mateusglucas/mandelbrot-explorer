@@ -26,6 +26,8 @@ lib.add_source_files(ROOT / "src" / "compute" / "pixel_map.vhd")
 lib.add_source_files(ROOT / "src" / "compute" / "navigator.vhd")
 lib.add_source_files(ROOT / "src" / "compute" / "mandelbrot_core.vhd")
 lib.add_source_files(ROOT / "src" / "uart" / "uart_rx.vhd")
+lib.add_source_files(ROOT / "src" / "uart" / "uart_tx.vhd")
+lib.add_source_files(ROOT / "src" / "uart" / "frame_dump.vhd")
 lib.add_source_files(ROOT / "src" / "uart" / "commands.vhd")
 lib.add_source_files(ROOT / "src" / "video" / "vga_sync.vhd")
 lib.add_source_files(ROOT / "src" / "video" / "palette.vhd")
@@ -107,6 +109,12 @@ tb_cmd.add_config(name="default")
 
 tb_uart = lib.entity("tb_uart_rx")
 tb_uart.add_config(name="1M_100k", generics={"CLK_HZ": 1_000_000, "BAUD": 100_000})
+
+tb_uart_tx = lib.entity("tb_uart_tx")
+tb_uart_tx.add_config(name="1M_100k", generics={"CLK_HZ": 1_000_000, "BAUD": 100_000})
+
+tb_dump = lib.entity("tb_frame_dump")
+tb_dump.add_config(name="tiny", generics={"MEM_SIZE": 8, "CLK_HZ": 1_000_000, "BAUD": 100_000})
 
 tb_vid = lib.entity("tb_video")
 tb_vid.add_config(name="4x3", generics={"RES_H": 4, "RES_V": 3})

@@ -2,7 +2,7 @@
 
 Mandelbrot set explorer on the Tang Nano 20K (GW2AR-18).
 320×240×8 framebuffer in BSRAM, each pixel and line repeated 2× for HDMI 640×480.
-Pan and zoom over UART at 115200 8N1 (default port `/dev/ttyUSB1`).
+Pan and zoom over UART at 8400000 8N1 (default port `/dev/ttyUSB1`).
 
 Coordinates are Q4.32 (36 bits, 4 integer). The iteration cap is 255, zoom runs from 0 to 25, and one pan step is 8 pixels. `clk_calc` is 135 MHz; the pixel clock is 25.2 MHz.
 
@@ -14,7 +14,7 @@ flowchart TB
   pixel_map --> iterator --> memory --> video --> HDMI
 ```
 
-The iterator is a 4-deep recirculating pipeline (up to four pixels in flight). Reset and zoom recompute the whole frame; a pan only rescans the newly exposed strip. Video reads the framebuffer on the pixel clock.
+The iterator is a 4-deep recirculating pipeline (up to four pixels in flight). Reset and zoom recompute the whole frame; a pan only rescans the newly exposed strip. Video reads the framebuffer on the pixel clock; a `p` dump takes the read port (~0.1 s at 8.4 Mbaud), so HDMI may freeze until the transfer finishes.
 
 ## Navigate
 
@@ -23,9 +23,17 @@ w a s d  or arrows    pan
 e  +  =               zoom in
 q  -  _               zoom out
 r                     reset (center, zoom 0)
+p                     dump framebuffer over UART (raw 320×240×8)
 ```
 
-`make serial` opens the port. Leave `screen` with Ctrl+A, then K, then y.
+For interactive nav **and** saving frames, use the host app (owns the serial port):
+
+```bash
+make host                    # or: uv run python tools/explorer_host.py
+# keys as above; p saves captures/frame_*.png with the FPGA palette (~7 s)
+```
+
+`make serial` is nav-only via `screen`. Leave `screen` with Ctrl+A, then K, then y. Do not run `host` and `serial` on the same port at once.
 
 ## Requirements
 
@@ -56,7 +64,8 @@ make lint      # VSG
 make fmt       # VSG --fix
 make build     # Gowin bitstream
 make flash
-make serial    # UART nav (default: /dev/ttyUSB1)
+make serial    # UART nav via screen (default: /dev/ttyUSB1)
+make host      # UART nav + save PNG dumps (FPGA palette)
 make all       # build && flash
 make clean
 ```

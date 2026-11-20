@@ -1,15 +1,15 @@
 -- mandelbrot_core: fractal compute path
 --   UART → navigator
 --   scheduler → pixel_map → iterator → memory
---   video reads memory (clk_rd domain)
+--   video/dump share the memory read port (clk_rd); dump_active stalls compute
 --
 -- Control:
---   en(scheduler, pixel_map) = empty
---   load = empty AND valid_out
+--   en(scheduler, pixel_map) = empty AND NOT dump_active
+--   load = empty AND valid_out AND NOT dump_active
 --   rst_compute = rst OR inc_zoom OR dec_zoom (full frame)
 --   pan pulses go to the scheduler, which recomputes one strip
 --   navigator / memory write side: rst only
---   wr_en = done
+--   wr_en = done AND NOT dump_active
 
 LIBRARY ieee;
 	USE ieee.std_logic_1164.ALL;
@@ -24,34 +24,40 @@ ENTITY mandelbrot_core IS
 		res_v               : natural := 240;
 		max_iter            : natural := 255;
 		zoom_max            : natural := 31;
-		w_data              : natural := 8;	-- store iter bits for palette
-		delta_idx           : natural := 8;    -- pan step in pixels
-		ratio               : signed;          -- coord units per pixel at zoom=0
-		zoom_bits_per_stage : natural := 2     -- barrel slice width in idx_to_coord
+		w_data              : natural := 8; -- store iter bits for palette
+		delta_idx           : natural := 8; -- pan step in pixels
+		ratio               : signed;       -- coord units per pixel at zoom=0
+		zoom_bits_per_stage : natural := 2  -- barrel slice width in idx_to_coord
 	);
 	PORT (
 		clk : IN    std_logic;
 		rst : IN    std_logic; -- global reset
 
 		-- nav pulses (from UART / commands)
-		inc_x       : IN    std_logic;
-		dec_x       : IN    std_logic;
-		inc_y       : IN    std_logic;
-		dec_y       : IN    std_logic;
-		inc_zoom	: IN    std_logic;
-		dec_zoom	: IN    std_logic;
+		inc_x    : IN    std_logic;
+		dec_x    : IN    std_logic;
+		inc_y    : IN    std_logic;
+		dec_y    : IN    std_logic;
+		inc_zoom : IN    std_logic;
+		dec_zoom : IN    std_logic;
 
 		-- high while a frame or a strip is being scanned
 		sched_valid : OUT   std_logic;
 		zoom_out    : OUT   unsigned(bits_of(zoom_max) - 1 DOWNTO 0);
 
+		-- stall compute while UART dumps the framebuffer (clk domain)
+		dump_active : IN    std_logic;
+
 		-- memory read port (video). Row/col are in the clk_rd domain;
 		-- offsets are synchronized across and applied by calc_addr.
-		clk_rd  : IN    std_logic;
-		rd_en   : IN    std_logic;
-		rd_row  : IN    unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
-		rd_col  : IN    unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
-		rd_data : OUT   std_logic_vector(w_data - 1 DOWNTO 0)
+		-- rd_raw selects the flat dump address instead, one-cycle BRAM.
+		clk_rd      : IN    std_logic;
+		rd_en       : IN    std_logic;
+		rd_raw      : IN    std_logic;
+		rd_addr_raw : IN    unsigned(bits_of(res_h * res_v - 1) - 1 DOWNTO 0);
+		rd_row      : IN    unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
+		rd_col      : IN    unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
+		rd_data     : OUT   std_logic_vector(w_data - 1 DOWNTO 0)
 	);
 END ENTITY mandelbrot_core;
 
@@ -101,26 +107,28 @@ ARCHITECTURE structural OF mandelbrot_core IS
 	SIGNAL addr_out : unsigned(w_addr - 1 DOWNTO 0);
 
 	SIGNAL wr_data : std_logic_vector(w_data - 1 DOWNTO 0);
+	SIGNAL wr_en   : std_logic;
 
 BEGIN
 
 	-- zoom restarts a full frame; a pan is a strip inside the scheduler
 	rst_compute <= rst OR inc_zoom OR dec_zoom;
 
-	en   <= empty;
-	load <= empty AND valid_out;
+	en    <= empty AND (NOT dump_active);
+	load  <= empty AND valid_out AND (NOT dump_active);
+	wr_en <= done AND (NOT dump_active);
 
 	-- store low W_DATA bits of iter (palette expects raw count)
 	wr_data <= std_logic_vector(resize(iter, w_data));
 
 	U_NAV : ENTITY work.navigator
 		GENERIC MAP (
-			k           => k,
-			res_h       => res_h,
-			res_v       => res_v,
-			zoom_max	=> zoom_max,
-			delta_idx   => delta_idx,
-			ratio       => ratio
+			k         => k,
+			res_h     => res_h,
+			res_v     => res_v,
+			zoom_max  => zoom_max,
+			delta_idx => delta_idx,
+			ratio     => ratio
 		)
 		PORT MAP (
 			clk      => clk,
@@ -169,24 +177,24 @@ BEGIN
 			ratio               => ratio
 		)
 		PORT MAP (
-			clk           => clk,
-			rst           => rst_compute,
-			en			=> en,
-			valid_in      => sched_valid,
-			row           => row,
-			col           => col,
-			center_x      => center_x,
-			center_y      => center_y,
-			offset_x      => offset_x,
-			offset_y      => offset_y,
-			zoom          => zoom,
-			x             => x,
-			y             => y,
-			addr          => addr,
-			valid_x       => OPEN,
-			valid_y       => OPEN,
-			valid_addr	=> OPEN,
-			valid_out     => valid_out
+			clk        => clk,
+			rst        => rst_compute,
+			en         => en,
+			valid_in   => sched_valid,
+			row        => row,
+			col        => col,
+			center_x   => center_x,
+			center_y   => center_y,
+			offset_x   => offset_x,
+			offset_y   => offset_y,
+			zoom       => zoom,
+			x          => x,
+			y          => y,
+			addr       => addr,
+			valid_x    => OPEN,
+			valid_y    => OPEN,
+			valid_addr => OPEN,
+			valid_out  => valid_out
 		);
 
 	U_ITER : ENTITY work.iterator
@@ -262,8 +270,8 @@ BEGIN
 		PORT MAP (
 			clk        => clk_rd,
 			rst        => rst_rd(1),
-			en         => rd_en,
-			valid_in   => rd_en,
+			en         => rd_en AND (NOT rd_raw),
+			valid_in   => rd_en AND (NOT rd_raw),
 			row        => rd_row,
 			col        => rd_col,
 			offset_row => off_y_rd,
@@ -279,12 +287,12 @@ BEGIN
 		)
 		PORT MAP (
 			clk_wr  => clk,
-			wr_en   => done,
+			wr_en   => wr_en,
 			wr_addr => addr_out,
 			wr_data => wr_data,
 			clk_rd  => clk_rd,
 			rd_en   => rd_en,
-			rd_addr => rd_addr,
+			rd_addr => rd_addr WHEN rd_raw = '0' ELSE rd_addr_raw,
 			rd_data => rd_data
 		);
 

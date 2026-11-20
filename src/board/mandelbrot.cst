@@ -3,9 +3,11 @@
 IO_LOC "clk_27" 4;
 IO_PORT "clk_27" IO_TYPE=LVCMOS33 PULL_MODE=UP;
 
-//UART do conversor USB (BL616): pino 70 = RX da FPGA
+//UART do conversor USB (BL616): 70 = RX da FPGA, 69 = TX da FPGA
 IO_LOC "uart_rx" 70;
 IO_PORT "uart_rx" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC "uart_tx" 69;
+IO_PORT "uart_tx" IO_TYPE=LVCMOS33 PULL_MODE=UP;
 
 //LEDs (ativos em nivel baixo)
 IO_LOC "led[0]" 15;

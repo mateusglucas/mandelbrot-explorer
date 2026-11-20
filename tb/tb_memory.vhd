@@ -38,14 +38,14 @@ BEGIN
 			w_data => w_data, mem_size => mem_size
 		)
 		PORT MAP (
-			clk_wr     => clk_wr,
-			wr_en      => wr_en,
-			wr_addr	=> wr_addr,
-			wr_data	=> wr_data,
-			clk_rd     => clk_rd,
-			rd_en      => rd_en,
-			rd_addr	=> rd_addr,
-			rd_data	=> rd_data
+			clk_wr  => clk_wr,
+			wr_en   => wr_en,
+			wr_addr => wr_addr,
+			wr_data => wr_data,
+			clk_rd  => clk_rd,
+			rd_en   => rd_en,
+			rd_addr => rd_addr,
+			rd_data => rd_data
 		);
 
 	clk_wr <= NOT clk_wr AFTER clk_period / 2;

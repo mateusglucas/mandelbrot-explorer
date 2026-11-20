@@ -28,6 +28,7 @@ ARCHITECTURE sim OF tb_commands IS
 	SIGNAL inc_zoom : std_logic;
 	SIGNAL dec_zoom : std_logic;
 	SIGNAL reset    : std_logic;
+	SIGNAL dump     : std_logic;
 
 BEGIN
 
@@ -45,7 +46,8 @@ BEGIN
 			dec_y    => dec_y,
 			inc_zoom => inc_zoom,
 			dec_zoom => dec_zoom,
-			reset    => reset
+			reset    => reset,
+			dump     => dump
 		);
 
 	MAIN : PROCESS IS
@@ -110,6 +112,12 @@ BEGIN
 				WAIT UNTIL RISING_EDGE(clk);
 				WAIT FOR 1 ps;
 				check_equal(reset, '0');
+
+				tick_byte(CHARACTER'POS('p'));
+				check_equal(dump, '1');
+				WAIT UNTIL RISING_EDGE(clk);
+				WAIT FOR 1 ps;
+				check_equal(dump, '0', "dump is one-cycle");
 			ELSIF run("arrows") THEN
 				tick_byte(CHARACTER'POS(ESC));
 				tick_byte(CHARACTER'POS('['));

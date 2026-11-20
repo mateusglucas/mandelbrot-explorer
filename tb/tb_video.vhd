@@ -106,6 +106,7 @@ BEGIN
 		PORT MAP (
 			clk     => clk,
 			rst     => rst,
+			hold    => '0',
 			rd_en   => rd_en,
 			rd_row  => rd_row,
 			rd_col  => rd_col,
