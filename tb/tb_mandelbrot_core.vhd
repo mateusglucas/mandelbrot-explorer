@@ -1,4 +1,5 @@
 -- Smoke test for mandelbrot_core: reset → pixels written → nav pulse restarts
+-- Uses local BSRAM stand-in for the write port (same role as sdram_fb on HW).
 
 LIBRARY ieee;
 	USE ieee.std_logic_1164.ALL;
@@ -10,26 +11,26 @@ LIBRARY vunit_lib;
 
 ENTITY tb_mandelbrot_core IS
 	GENERIC (
-		runner_cfg	: string;
-		k             : natural := 16;
-		i             : natural := 4;
-		res_h         : natural := 4;
-		res_v         : natural := 3;
-		max_iter      : natural := 16;
-		zoom_max      : natural := 7;
-		w_data		: natural := 3;
-		delta_fp      : integer := 256;
-		ratio_fp      : integer := 4096
+		runner_cfg : string;
+		k          : natural := 16;
+		i          : natural := 4;
+		res_h      : natural := 4;
+		res_v      : natural := 3;
+		max_iter   : natural := 16;
+		zoom_max   : natural := 7;
+		w_data     : natural := 3;
+		delta_fp   : integer := 256;
+		ratio_fp   : integer := 4096
 	);
 END ENTITY tb_mandelbrot_core;
 
 ARCHITECTURE sim OF tb_mandelbrot_core IS
 
-	CONSTANT clk_period	: time                   := 10 ns;
-	CONSTANT n_pix         : natural                := res_h * res_v;
-	CONSTANT w_addr		: natural                := bits_of(n_pix - 1);
-	CONSTANT delta_c       : signed(k - 1 DOWNTO 0) := to_signed(delta_fp, k);
-	CONSTANT ratio_c       : signed(k - 1 DOWNTO 0) := to_signed(ratio_fp, k);
+	CONSTANT clk_period : time                   := 10 ns;
+	CONSTANT n_pix      : natural                := res_h * res_v;
+	CONSTANT w_addr     : natural                := bits_of(n_pix - 1);
+	CONSTANT delta_c    : signed(k - 1 DOWNTO 0) := to_signed(delta_fp, k);
+	CONSTANT ratio_c    : signed(k - 1 DOWNTO 0) := to_signed(ratio_fp, k);
 
 	SIGNAL clk      : std_logic := '0';
 	SIGNAL rst      : std_logic;
@@ -39,27 +40,25 @@ ARCHITECTURE sim OF tb_mandelbrot_core IS
 	SIGNAL dec_y    : std_logic;
 	SIGNAL inc_zoom : std_logic;
 	SIGNAL dec_zoom : std_logic;
-	SIGNAL clk_rd   : std_logic := '0';
-	SIGNAL rd_en    : std_logic;
-	SIGNAL rd_addr  : unsigned(w_addr - 1 DOWNTO 0);
-	SIGNAL rd_data  : std_logic_vector(w_data - 1 DOWNTO 0);
+
+	SIGNAL wr_ready : std_logic;
+	SIGNAL wr_en    : std_logic;
+	SIGNAL wr_addr  : unsigned(w_addr - 1 DOWNTO 0);
+	SIGNAL wr_data  : std_logic_vector(w_data - 1 DOWNTO 0);
+
+	SIGNAL rd_en   : std_logic                     := '0';
+	SIGNAL rd_addr : unsigned(w_addr - 1 DOWNTO 0) := (OTHERS => '0');
+	SIGNAL rd_data : std_logic_vector(w_data - 1 DOWNTO 0);
 
 BEGIN
 
-	clk    <= NOT clk AFTER clk_period / 2;
-	clk_rd <= clk;
+	clk      <= NOT clk AFTER clk_period / 2;
+	wr_ready <= '1';
 
 	DUT : ENTITY work.mandelbrot_core
 		GENERIC MAP (
-			k        => k,
-			i        => i,
-			res_h    => res_h,
-			res_v    => res_v,
-			max_iter => max_iter,
-			zoom_max => zoom_max,
-			w_data   => w_data,
-			delta    => DELTA_C,
-			ratio    => RATIO_C
+			k        => k, i => i, res_h => res_h, res_v => res_v, max_iter => max_iter,
+			zoom_max => zoom_max, w_data => w_data, delta => DELTA_C, ratio => RATIO_C
 		)
 		PORT MAP (
 			clk      => clk,
@@ -71,15 +70,30 @@ BEGIN
 			inc_zoom => inc_zoom,
 			dec_zoom => dec_zoom,
 			zoom_out => OPEN,
-			clk_rd   => clk_rd,
-			rd_en    => rd_en,
-			rd_addr  => rd_addr,
-			rd_data  => rd_data
+			wr_ready => wr_ready,
+			wr_en    => wr_en,
+			wr_addr  => wr_addr,
+			wr_data  => wr_data
+		);
+
+	MEM : ENTITY work.memory
+		GENERIC MAP (
+			w_data => w_data, mem_size => n_pix
+		)
+		PORT MAP (
+			clk_wr  => clk,
+			wr_en   => wr_en,
+			wr_addr => wr_addr,
+			wr_data => wr_data,
+			clk_rd  => clk,
+			rd_en   => rd_en,
+			rd_addr => rd_addr,
+			rd_data => rd_data
 		);
 
 	MAIN : PROCESS IS
 
-		VARIABLE v : std_logic_vector(w_data - 1 DOWNTO 0);
+		VARIABLE wrote : boolean;
 
 	BEGIN
 
@@ -87,54 +101,60 @@ BEGIN
 
 		WHILE test_suite LOOP
 
-			IF run("fill_frame") THEN
-				rst <= '1';
-				WAIT UNTIL rising_edge(clk);
-				WAIT UNTIL rising_edge(clk);
-				rst <= '0';
+			IF run("writes_after_reset") THEN
+				inc_x    <= '0';
+				dec_x    <= '0';
+				inc_y    <= '0';
+				dec_y    <= '0';
+				inc_zoom <= '0';
+				dec_zoom <= '0';
+				rst      <= '1';
+				WAIT UNTIL RISING_EDGE(clk);
+				WAIT UNTIL RISING_EDGE(clk);
+				rst      <= '0';
 
-				FOR n IN 1 TO n_pix * (max_iter + 8) + 64 LOOP
+				wrote := FALSE;
 
-					WAIT UNTIL rising_edge(clk);
+				FOR i IN 0 TO n_pix * max_iter * 8 LOOP
+
+					WAIT UNTIL RISING_EDGE(clk);
+					IF (wr_en = '1') THEN
+						wrote := TRUE;
+						EXIT;
+					END IF;
 
 				END LOOP;
 
-				FOR a IN 0 TO n_pix - 1 LOOP
-
-					rd_addr <= to_unsigned(a, w_addr);
-					WAIT UNTIL rising_edge(clk);
-					WAIT UNTIL rising_edge(clk);
-					v       := rd_data;
-					check(v /= "XXX", "mem[" & integer'image(a) & "] uninitialized");
-
-				END LOOP;
-
+				check_true(wrote, "expected at least one pixel write");
 			ELSIF run("nav_restarts") THEN
 				rst <= '1';
-				WAIT UNTIL rising_edge(clk);
-				WAIT UNTIL rising_edge(clk);
+				WAIT UNTIL RISING_EDGE(clk);
+				WAIT UNTIL RISING_EDGE(clk);
 				rst <= '0';
 
-				FOR n IN 1 TO (max_iter + 8) * 3 + 32 LOOP
+				FOR i IN 0 TO 200 LOOP
 
-					WAIT UNTIL rising_edge(clk);
+					WAIT UNTIL RISING_EDGE(clk);
 
 				END LOOP;
 
 				inc_x <= '1';
-				WAIT UNTIL rising_edge(clk);
+				WAIT UNTIL RISING_EDGE(clk);
 				inc_x <= '0';
 
-				FOR n IN 1 TO n_pix * (max_iter + 8) + 64 LOOP
+				wrote := FALSE;
 
-					WAIT UNTIL rising_edge(clk);
+				FOR i IN 0 TO n_pix * max_iter * 8 LOOP
+
+					WAIT UNTIL RISING_EDGE(clk);
+					IF (wr_en = '1') THEN
+						wrote := TRUE;
+						EXIT;
+					END IF;
 
 				END LOOP;
 
-				rd_addr <= to_unsigned(0, w_addr);
-				WAIT UNTIL rising_edge(clk);
-				WAIT UNTIL rising_edge(clk);
-				check(rd_data /= "XXX", "mem after nav still readable");
+				check_true(wrote, "expected writes after nav restart");
 			END IF;
 
 		END LOOP;

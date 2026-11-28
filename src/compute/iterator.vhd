@@ -1,5 +1,6 @@
 -- This block performs iterations of the Mandelbrot set using the recursive law z(i+1)=z(i)^2+z_c (where z_c=x_c+j*y_c)
--- When |z|^2 >= 4 or max_iter is reached, done goes high for one cycle.
+-- When |z|^2 >= 4 or max_iter is reached, done goes high.
+-- hold freezes the pipe so a finished pixel stays until the writer takes it.
 -- 4-stage pipe: (1) z/meta (2) products (3) products+norm2 (4) products + registered done;
 
 LIBRARY ieee;
@@ -20,6 +21,7 @@ ENTITY iterator IS
 		clk      : IN    std_logic;                                -- clock signal
 		rst      : IN    std_logic;                                -- reset signal
 		load     : IN    std_logic;                                -- load signal
+		hold     : IN    std_logic := '0';                        -- freeze pipe (keep done/addr/iter)
 		x_c      : IN    signed(k - 1 DOWNTO 0);                   -- real part of the complex number z_c
 		y_c      : IN    signed(k - 1 DOWNTO 0);                   -- imaginary part of the complex number z_c
 		addr     : IN    unsigned(w_addr - 1 DOWNTO 0);            -- address of the pixel in the framebuffer
@@ -84,7 +86,10 @@ BEGIN
 
 		IF (RISING_EDGE(clk)) THEN
 			IF (rst = '1') THEN
-				valid <= (OTHERS => '0');
+				valid    <= (OTHERS => '0');
+				done_aux <= '0';
+			ELSIF (hold = '1') THEN
+				NULL;
 			ELSE
 				-- first stage
 				IF (load = '1') THEN

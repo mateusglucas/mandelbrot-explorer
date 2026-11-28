@@ -181,6 +181,7 @@ BEGIN
 			clk      => clk,
 			rst      => rst,
 			load     => load,
+			hold     => '0',
 			x_c      => x_c,
 			y_c      => y_c,
 			addr     => addr,
