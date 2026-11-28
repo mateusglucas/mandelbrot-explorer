@@ -1,5 +1,5 @@
--- Tang Nano 20K: Mandelbrot 640x480 in SIP SDRAM via nand2mario controller.
--- clk_calc 54 MHz + clk_sdram 180°; HDMI 640x480@60.
+-- Tang Nano 20K: Mandelbrot 1280x720 in SIP SDRAM via nand2mario controller.
+-- clk_calc 64.8 MHz + clk_sdram phase 1010; HDMI 1280x720@30 (pclk 37.125 MHz).
 
 LIBRARY ieee;
 	USE ieee.std_logic_1164.ALL;
@@ -30,23 +30,23 @@ END ENTITY main;
 
 ARCHITECTURE structural OF main IS
 
-	-- 54 MHz (nand2mario allows up to ~66). VCO = 54*16 = 864. Phase "1010".
-	CONSTANT calc_idiv  : integer := 0;
-	CONSTANT calc_fbdiv : integer := 1;
+	-- 64.8 MHz: 27*(11+1)/(4+1). VCO = 64.8*16 = 1036.8. Same timing set that worked at 54.
+	CONSTANT calc_idiv  : integer := 4;
+	CONSTANT calc_fbdiv : integer := 11;
 	CONSTANT calc_odiv  : integer := 16;
-	CONSTANT clk_hz     : natural := 54_000_000;
+	CONSTANT clk_hz     : natural := 64_800_000;
 
 	CONSTANT k        : natural := 36;
-	CONSTANT res_h    : natural := 640;
-	CONSTANT res_v    : natural := 480;
+	CONSTANT res_h    : natural := 1280;
+	CONSTANT res_v    : natural := 720;
 	CONSTANT max_iter : natural := 255;
 	CONSTANT zoom_max : natural := 31;
 	CONSTANT w_data   : natural := 8;
 	CONSTANT w_zoom   : natural := bits_of(zoom_max);
 	CONSTANT w_addr   : natural := bits_of(res_h * res_v - 1);
 
-	-- pixel step at zoom 0 ≈ 4/640 in Q32
-	CONSTANT ratio_c : signed(k - 1 DOWNTO 0) := to_signed(16#0199999A#, k);
+	-- pixel step at zoom 0 ≈ 4/1280 in Q32 (width spans -2..2; 16:9 crops height)
+	CONSTANT ratio_c : signed(k - 1 DOWNTO 0) := to_signed(16#00CCCCCD#, k);
 	CONSTANT delta_c : signed(k - 1 DOWNTO 0) := shift_left(ratio_c, 3);
 
 	COMPONENT clkdiv IS
@@ -86,8 +86,9 @@ BEGIN
 			clkin => clk_27, clkout => clk_calc, clkoutp => clk_sdram, lock => lock_calc
 		);
 
+	-- 185.625 MHz = 5 * 37.125 MHz → 720p30 with the same porches as 720p60.
 	PLL_SER : ENTITY work.pll
-		GENERIC MAP (fclkin => "27", idiv_sel => 2, fbdiv_sel => 13, odiv_sel => 4)
+		GENERIC MAP (fclkin => "27", idiv_sel => 7, fbdiv_sel => 54, odiv_sel => 4)
 		PORT MAP (clkin => clk_27, clkout => clk_ser, clkoutp => OPEN, lock => lock_ser);
 
 	DIV_PIX : COMPONENT clkdiv
@@ -158,7 +159,11 @@ BEGIN
 		);
 
 	VID : ENTITY work.video
-		GENERIC MAP (fb_h => RES_H, fb_v => RES_V, w_data => W_DATA)
+		GENERIC MAP (
+			fb_h => RES_H, fb_v => RES_V, w_data => W_DATA,
+			h_visible => 1280, h_fporch => 110, h_sync_w => 40, h_bporch => 220,
+			v_visible => 720, v_fporch => 5, v_sync_w => 5, v_bporch => 20
+		)
 		PORT MAP (
 			clk => pclk, rst => rst_pix, rd_en => rd_en,
 			rd_col => rd_col, rd_row => rd_row, req_row => req_row, rd_data => rd_data,

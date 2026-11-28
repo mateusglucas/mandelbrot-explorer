@@ -2,12 +2,12 @@
 
 Mandelbrot set explorer on the Tang Nano 20K (GW2AR-18).
 
-**Current branch (`feature/nand2mario-sdram`):** 640×480×8 framebuffer in SIP SDRAM via the [nand2mario](https://github.com/nand2mario/sdram-tang-nano-20k) controller; HDMI 640×480@60 1:1.
+**Current branch (`feature/nand2mario-sdram`):** 1280×720×8 framebuffer in SIP SDRAM via the [nand2mario](https://github.com/nand2mario/sdram-tang-nano-20k) controller; HDMI 720p30.
 
 **`main`:** 320×240×8 in BSRAM, each pixel/line repeated 2× for HDMI 640×480.
 Pan and zoom over UART at 115200 8N1 (default port `/dev/ttyUSB1`).
 
-Coordinates are Q4.32 (36 bits, 4 integer). The iteration cap is 255, zoom runs from 0 to 31, and one pan step is 8 pixels. On this branch `clk_calc` / SDRAM run at 54 MHz (nand2mario max ~66.7); pixel clock is 25.2 MHz.
+Coordinates are Q4.32 (36 bits, 4 integer). The iteration cap is 255, zoom runs from 0 to 31, and one pan step is 8 pixels. On this branch `clk_calc` / SDRAM run at 64.8 MHz; the pixel clock is 37.125 MHz (720p30). The frame is static, so 30 Hz is enough and each scanline lasts long enough to fill from SDRAM. Full HD 60 Hz does not fit this HDMI serializer.
 
 ```mermaid
 flowchart TB

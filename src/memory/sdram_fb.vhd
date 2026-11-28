@@ -13,7 +13,7 @@ ENTITY sdram_fb IS
 		fb_h       : natural := 640;
 		fb_v       : natural := 480;
 		w_data     : natural := 8;
-		clk_hz     : natural := 54_000_000;
+		clk_hz     : natural := 64_800_000;
 		refresh_us : natural := 15
 	);
 	PORT (
@@ -52,7 +52,7 @@ ARCHITECTURE structural OF sdram_fb IS
 
 	COMPONENT sdram IS
 		GENERIC (
-			FREQ : integer := 54_000_000
+			FREQ : integer := 64_800_000
 		);
 		PORT (
 			SDRAM_DQ   : INOUT std_logic_vector(31 DOWNTO 0);
@@ -377,10 +377,22 @@ BEGIN
 							ELSE
 								have_b <= '1'; row_b <= fill_row;
 							END IF;
-						ELSE
+							state <= st_idle;
+						ELSIF (need_refresh = '1' OR busy = '1') THEN
 							fill_wix <= fill_wix + 1;
+							state <= st_idle;
+						ELSE
+							-- next word immediately; a full line has to finish inside one scanline
+							fill_wix <= fill_wix + 1;
+							a := pix_addr(fill_row, SHIFT_LEFT(resize(fill_wix + 1, w_col), 2));
+							addr_i <= STD_LOGIC_VECTOR(a);
+							rd_i <= '1';
+							cmd_is_rd <= '1';
+							cmd_is_wr <= '0';
+							cmd_is_ref <= '0';
+							saw_busy <= '0';
+							state <= st_cmd;
 						END IF;
-						state <= st_idle;
 
 					WHEN OTHERS =>
 						state <= st_idle;

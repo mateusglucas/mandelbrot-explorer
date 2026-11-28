@@ -24,8 +24,8 @@ ENTITY vga_sync IS
 		v_sync      : OUT   std_logic;
 		h_sync      : OUT   std_logic;
 		active_area : OUT   std_logic;
-		x           : OUT   unsigned(9 DOWNTO 0);
-		y           : OUT   unsigned(9 DOWNTO 0)
+		x           : OUT   unsigned(10 DOWNTO 0);
+		y           : OUT   unsigned(10 DOWNTO 0)
 	);
 END ENTITY vga_sync;
 
@@ -38,8 +38,8 @@ ARCHITECTURE behavioral OF vga_sync IS
 	CONSTANT v_sync_start : natural := v_visible + v_fporch;
 	CONSTANT v_sync_end   : natural := v_sync_start + v_sync_w;
 
-	SIGNAL pixel_cnt : unsigned(9 DOWNTO 0);
-	SIGNAL line_cnt  : unsigned(9 DOWNTO 0);
+	SIGNAL pixel_cnt : unsigned(10 DOWNTO 0);
+	SIGNAL line_cnt  : unsigned(10 DOWNTO 0);
 
 BEGIN
 

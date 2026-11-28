@@ -27,21 +27,20 @@
 
 module sdram
 #(
-    // Clock frequency, max 66.7Mhz with current set of T_xx/CAS parameters.
-    parameter         FREQ = 64_800_000,  
+    // Clock frequency. Init delay uses this. Timings below are for <= 66.7 MHz.
+    parameter         FREQ = 64_800_000,
     parameter         DATA_WIDTH = 32,
     parameter         ROW_WIDTH = 11,  // 2K rows
     parameter         COL_WIDTH = 8,   // 256 words per row (1Kbytes)
     parameter         BANK_WIDTH = 2,  // 4 banks
 
-    // Time delays for 66.7Mhz max clock (min clock cycle 15ns)
-    // The SDRAM supports max 166.7Mhz (RP/RCD/RC need changes)
+    // Time delays for 66.7 MHz max (min clock 15 ns). Chip itself allows ~166 MHz.
     parameter [3:0]   CAS  = 4'd2,     // 2/3 cycles, set in mode register
     parameter [3:0]   T_WR = 4'd2,     // 2 cycles, write recovery
     parameter [3:0]   T_MRD= 4'd2,     // 2 cycles, mode register set
-    parameter [3:0]   T_RP = 4'd1,     // 15ns, precharge to active
-    parameter [3:0]   T_RCD= 4'd1,     // 15ns, active to r/w
-    parameter [3:0]   T_RC = 4'd4      // 60ns, ref/active to ref/active
+    parameter [3:0]   T_RP = 4'd1,     // 15 ns, precharge to active
+    parameter [3:0]   T_RCD= 4'd1,     // 15 ns, active to r/w
+    parameter [3:0]   T_RC = 4'd4      // 60 ns, ref/active to ref/active
 )
 (
     // SDRAM side interface

@@ -40,7 +40,7 @@ ARCHITECTURE structural OF video IS
 	CONSTANT w_col : natural := bits_of(fb_h - 1);
 	CONSTANT w_row : natural := bits_of(fb_v - 1);
 
-	SIGNAL px, py : unsigned(9 DOWNTO 0);
+	SIGNAL px, py : unsigned(10 DOWNTO 0);
 	SIGNAL de0, hs0, vs0 : std_logic;
 	SIGNAL de_d, hs_d, vs_d : std_logic_vector(3 DOWNTO 0);
 	SIGNAL col_i : unsigned(w_col - 1 DOWNTO 0);
