@@ -32,18 +32,24 @@ ARCHITECTURE sim OF tb_video IS
 	CONSTANT clk_period : time    := 10 ns;
 	CONSTANT mem_size   : natural := res_h * res_v;
 	CONSTANT w_addr     : natural := bits_of(mem_size - 1);
+	CONSTANT w_row      : natural := bits_of(res_v - 1);
+	CONSTANT w_col      : natural := bits_of(res_h - 1);
 	CONSTANT h_total    : natural := h_visible + h_fporch + h_sync_w + h_bporch;
 	CONSTANT v_total    : natural := v_visible + v_fporch + v_sync_w + v_bporch;
 
-	SIGNAL clk     : std_logic := '0';
-	SIGNAL rst     : std_logic := '1';
-	SIGNAL rd_en   : std_logic;
-	SIGNAL rd_addr : unsigned(w_addr - 1 DOWNTO 0);
-	SIGNAL rd_data : std_logic_vector(w_data - 1 DOWNTO 0);
-	SIGNAL rgb     : std_logic_vector(23 DOWNTO 0);
-	SIGNAL h_sync  : std_logic;
-	SIGNAL v_sync  : std_logic;
-	SIGNAL de      : std_logic;
+	SIGNAL clk        : std_logic                    := '0';
+	SIGNAL rst        : std_logic                    := '1';
+	SIGNAL rd_en      : std_logic;
+	SIGNAL rd_row     : unsigned(w_row - 1 DOWNTO 0);
+	SIGNAL rd_col     : unsigned(w_col - 1 DOWNTO 0);
+	SIGNAL rd_addr    : unsigned(w_addr - 1 DOWNTO 0);
+	SIGNAL rd_data    : std_logic_vector(w_data - 1 DOWNTO 0);
+	SIGNAL offset_row : unsigned(w_row - 1 DOWNTO 0) := (OTHERS => '0');
+	SIGNAL offset_col : unsigned(w_col - 1 DOWNTO 0) := (OTHERS => '0');
+	SIGNAL rgb        : std_logic_vector(23 DOWNTO 0);
+	SIGNAL h_sync     : std_logic;
+	SIGNAL v_sync     : std_logic;
+	SIGNAL de         : std_logic;
 
 	TYPE mem_t IS ARRAY(0 TO mem_size - 1) OF std_logic_vector(w_data - 1 DOWNTO 0);
 
@@ -64,6 +70,25 @@ BEGIN
 
 	END PROCESS;
 
+	-- same address block the board inserts between video and the frame buffer
+	U_ADDR : ENTITY work.calc_addr
+		GENERIC MAP (
+			res_h => res_h,
+			res_v => res_v
+		)
+		PORT MAP (
+			clk        => clk,
+			rst        => rst,
+			en         => rd_en,
+			valid_in   => rd_en,
+			row        => rd_row,
+			col        => rd_col,
+			offset_row => offset_row,
+			offset_col => offset_col,
+			addr       => rd_addr,
+			valid_out  => OPEN
+		);
+
 	DUT : ENTITY work.video
 		GENERIC MAP (
 			res_h     => res_h,
@@ -82,7 +107,8 @@ BEGIN
 			clk     => clk,
 			rst     => rst,
 			rd_en   => rd_en,
-			rd_addr => rd_addr,
+			rd_row  => rd_row,
+			rd_col  => rd_col,
 			rd_data => rd_data,
 			rgb     => rgb,
 			h_sync  => h_sync,

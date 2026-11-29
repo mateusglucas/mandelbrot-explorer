@@ -34,13 +34,12 @@ ARCHITECTURE structural OF main IS
 	CONSTANT res_h    : natural := 320;
 	CONSTANT res_v    : natural := 240;
 	CONSTANT max_iter : natural := 255;
-	CONSTANT zoom_max : natural := 31;
+	CONSTANT zoom_max : natural := 25;
 	CONSTANT w_data   : natural := 8;
 	CONSTANT w_zoom   : natural := bits_of(zoom_max);
-	CONSTANT w_addr   : natural := bits_of(res_h * res_v - 1);
 
-	-- pixel step at zoom 0 ≈ 4/320 = 3/240 in Q32 (same as Tang BASE)
-	CONSTANT ratio_c : signed(k - 1 DOWNTO 0) := to_signed(16#03333333#, k);
+	-- pixel step at zoom 0 = 4.0625/320 in Q4.32
+	CONSTANT ratio_c : signed(k - 1 DOWNTO 0) := to_signed(16#03400000#, k);
 	-- pan step in pixels
 	CONSTANT delta_idx_c : natural := 8;
 
@@ -78,7 +77,8 @@ ARCHITECTURE structural OF main IS
 	SIGNAL heartbeat : unsigned(26 DOWNTO 0);
 
 	SIGNAL rd_en   : std_logic;
-	SIGNAL rd_addr : unsigned(w_addr - 1 DOWNTO 0);
+	SIGNAL rd_row  : unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
+	SIGNAL rd_col  : unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
 	SIGNAL rd_data : std_logic_vector(w_data - 1 DOWNTO 0);
 
 	SIGNAL rgb    : std_logic_vector(23 DOWNTO 0);
@@ -227,7 +227,8 @@ BEGIN
 			zoom_out => zoom,
 			clk_rd   => pclk,
 			rd_en    => rd_en,
-			rd_addr  => rd_addr,
+			rd_row   => rd_row,
+			rd_col   => rd_col,
 			rd_data  => rd_data
 		);
 
@@ -245,7 +246,8 @@ BEGIN
 			clk     => pclk,
 			rst     => rst_pix,
 			rd_en   => rd_en,
-			rd_addr => rd_addr,
+			rd_row  => rd_row,
+			rd_col  => rd_col,
 			rd_data => rd_data,
 			rgb     => rgb,
 			h_sync  => h_sync,

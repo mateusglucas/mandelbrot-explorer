@@ -4,9 +4,10 @@
 --
 -- Pipeline (pclk):
 --   0: vga_sync (x,y,de,hs,vs)
---   1: rd_addr registered, sync delayed
---   2: memory returns rd_data (external, 1-cycle)
---   3: palette RGB; sync delayed to match
+--   1: rd_row/rd_col registered
+--   2-3: external calc_addr (offset, then flat address)
+--   4: memory returns rd_data
+--   5: palette RGB; sync delayed to match
 
 LIBRARY ieee;
 	USE ieee.std_logic_1164.ALL;
@@ -31,9 +32,10 @@ ENTITY video IS
 	PORT (
 		clk : IN    std_logic;
 		rst : IN    std_logic;
-		-- memory read
+		-- framebuffer coordinates; an external calc_addr maps them to a flat address
 		rd_en   : OUT   std_logic;
-		rd_addr : OUT   unsigned(bits_of(res_h * res_v - 1) - 1 DOWNTO 0);
+		rd_row  : OUT   unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
+		rd_col  : OUT   unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
 		rd_data : IN    std_logic_vector(w_data - 1 DOWNTO 0);
 		-- display
 		rgb    : OUT   std_logic_vector(23 DOWNTO 0);
@@ -45,20 +47,18 @@ END ENTITY video;
 
 ARCHITECTURE structural OF video IS
 
-	CONSTANT w_addr : natural := bits_of(res_h * res_v - 1);
-
 	SIGNAL px, py : unsigned(9 DOWNTO 0);
 	SIGNAL de0    : std_logic;
 	SIGNAL hs0    : std_logic;
 	SIGNAL vs0    : std_logic;
-	SIGNAL de_d   : std_logic_vector(2 DOWNTO 0);
-	SIGNAL hs_d   : std_logic_vector(2 DOWNTO 0);
-	SIGNAL vs_d   : std_logic_vector(2 DOWNTO 0);
+	-- 5 flops: row/col register + 2 of calc_addr + memory + palette
+	SIGNAL de_d : std_logic_vector(4 DOWNTO 0);
+	SIGNAL hs_d : std_logic_vector(4 DOWNTO 0);
+	SIGNAL vs_d : std_logic_vector(4 DOWNTO 0);
 
-	SIGNAL fb_x      : unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
-	SIGNAL fb_y      : unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
-	SIGNAL addr_comb : unsigned(w_addr - 1 DOWNTO 0);
-	SIGNAL iter8     : std_logic_vector(7 DOWNTO 0);
+	SIGNAL fb_x  : unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
+	SIGNAL fb_y  : unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
+	SIGNAL iter8 : std_logic_vector(7 DOWNTO 0);
 
 BEGIN
 
@@ -84,28 +84,27 @@ BEGIN
 		);
 
 	-- 2x pixel and line repeat: screen (px,py) → FB (px/2, py/2)
-	-- IMPORTANT: unsigned * natural keeps left'length — must widen before *RES_H
-	-- (Tang: to_unsigned(RES_H,9)*a_m+b_m). Otherwise addr wraps every 256 and shears.
-	fb_x      <= resize(px(9 DOWNTO 1), fb_x'LENGTH);
-	fb_y      <= resize(py(9 DOWNTO 1), fb_y'LENGTH);
-	addr_comb <= resize(to_unsigned(res_h, 9) * fb_y + resize(fb_x, 9), w_addr);
+	fb_x <= resize(px(9 DOWNTO 1), fb_x'LENGTH);
+	fb_y <= resize(py(9 DOWNTO 1), fb_y'LENGTH);
 
 	PROCESS (clk) IS
 	BEGIN
 
 		IF RISING_EDGE(clk) THEN
 			IF (rst = '1') THEN
-				rd_en   <= '0';
-				rd_addr <= (OTHERS => '0');
-				de_d    <= (OTHERS => '0');
-				hs_d    <= (OTHERS => '1');
-				vs_d    <= (OTHERS => '1');
+				rd_en  <= '0';
+				rd_row <= (OTHERS => '0');
+				rd_col <= (OTHERS => '0');
+				de_d   <= (OTHERS => '0');
+				hs_d   <= (OTHERS => '1');
+				vs_d   <= (OTHERS => '1');
 			ELSE
-				rd_en   <= '1';
-				rd_addr <= addr_comb;
-				de_d    <= de_d(1 DOWNTO 0) & de0;
-				hs_d    <= hs_d(1 DOWNTO 0) & hs0;
-				vs_d    <= vs_d(1 DOWNTO 0) & vs0;
+				rd_en  <= '1';
+				rd_row <= fb_y;
+				rd_col <= fb_x;
+				de_d   <= de_d(3 DOWNTO 0) & de0;
+				hs_d   <= hs_d(3 DOWNTO 0) & hs0;
+				vs_d   <= vs_d(3 DOWNTO 0) & vs0;
 			END IF;
 		END IF;
 
@@ -121,8 +120,8 @@ BEGIN
 			rgb  => rgb
 		);
 
-	h_sync <= hs_d(2);
-	v_sync <= vs_d(2);
-	de     <= de_d(2);
+	h_sync <= hs_d(4);
+	v_sync <= vs_d(4);
+	de     <= de_d(4);
 
 END ARCHITECTURE structural;

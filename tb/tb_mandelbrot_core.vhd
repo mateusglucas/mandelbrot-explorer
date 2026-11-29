@@ -26,7 +26,8 @@ ARCHITECTURE sim OF tb_mandelbrot_core IS
 
 	CONSTANT clk_period	: time                   := 10 ns;
 	CONSTANT n_pix         : natural                := res_h * res_v;
-	CONSTANT w_addr		: natural                := bits_of(n_pix - 1);
+	CONSTANT w_row         : natural                := bits_of(res_v - 1);
+	CONSTANT w_col         : natural                := bits_of(res_h - 1);
 	CONSTANT ratio_c       : signed(k - 1 DOWNTO 0) := to_signed(ratio_fp, k);
 
 	SIGNAL clk      : std_logic := '0';
@@ -38,8 +39,9 @@ ARCHITECTURE sim OF tb_mandelbrot_core IS
 	SIGNAL inc_zoom : std_logic;
 	SIGNAL dec_zoom : std_logic;
 	SIGNAL clk_rd   : std_logic := '0';
-	SIGNAL rd_en    : std_logic;
-	SIGNAL rd_addr  : unsigned(w_addr - 1 DOWNTO 0);
+	SIGNAL rd_en    : std_logic := '0';
+	SIGNAL rd_row   : unsigned(w_row - 1 DOWNTO 0);
+	SIGNAL rd_col   : unsigned(w_col - 1 DOWNTO 0);
 	SIGNAL rd_data  : std_logic_vector(w_data - 1 DOWNTO 0);
 
 BEGIN
@@ -70,7 +72,8 @@ BEGIN
 			zoom_out => OPEN,
 			clk_rd   => clk_rd,
 			rd_en    => rd_en,
-			rd_addr  => rd_addr,
+			rd_row   => rd_row,
+			rd_col   => rd_col,
 			rd_data  => rd_data
 		);
 
@@ -85,10 +88,11 @@ BEGIN
 		WHILE test_suite LOOP
 
 			IF run("fill_frame") THEN
-				rst <= '1';
+				rst   <= '1';
 				WAIT UNTIL rising_edge(clk);
 				WAIT UNTIL rising_edge(clk);
-				rst <= '0';
+				rst   <= '0';
+				rd_en <= '1';
 
 				FOR n IN 1 TO n_pix * (max_iter + 8) + 64 LOOP
 
@@ -98,19 +102,27 @@ BEGIN
 
 				FOR a IN 0 TO n_pix - 1 LOOP
 
-					rd_addr <= to_unsigned(a, w_addr);
-					WAIT UNTIL rising_edge(clk);
-					WAIT UNTIL rising_edge(clk);
-					v       := rd_data;
+					rd_row <= to_unsigned(a / res_h, w_row);
+					rd_col <= to_unsigned(a MOD res_h, w_col);
+
+					-- calc_addr is 2 cycles, memory is 1
+					FOR beat IN 1 TO 4 LOOP
+
+						WAIT UNTIL rising_edge(clk);
+
+					END LOOP;
+
+					v := rd_data;
 					check(v /= "XXX", "mem[" & integer'image(a) & "] uninitialized");
 
 				END LOOP;
 
 			ELSIF run("nav_restarts") THEN
-				rst <= '1';
+				rst   <= '1';
 				WAIT UNTIL rising_edge(clk);
 				WAIT UNTIL rising_edge(clk);
-				rst <= '0';
+				rst   <= '0';
+				rd_en <= '1';
 
 				FOR n IN 1 TO (max_iter + 8) * 3 + 32 LOOP
 
@@ -128,9 +140,15 @@ BEGIN
 
 				END LOOP;
 
-				rd_addr <= to_unsigned(0, w_addr);
-				WAIT UNTIL rising_edge(clk);
-				WAIT UNTIL rising_edge(clk);
+				rd_row <= (OTHERS => '0');
+				rd_col <= (OTHERS => '0');
+
+				FOR beat IN 1 TO 4 LOOP
+
+					WAIT UNTIL rising_edge(clk);
+
+				END LOOP;
+
 				check(rd_data /= "XXX", "mem after nav still readable");
 			END IF;
 

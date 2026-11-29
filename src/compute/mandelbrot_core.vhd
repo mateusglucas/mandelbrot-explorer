@@ -42,10 +42,12 @@ ENTITY mandelbrot_core IS
 
 		zoom_out	: OUT   unsigned(bits_of(zoom_max) - 1 DOWNTO 0);
 
-		-- memory read port (video)
+		-- memory read port (video). Row/col are in the clk_rd domain;
+		-- offsets are synchronized across and applied by calc_addr.
 		clk_rd  : IN    std_logic;
 		rd_en   : IN    std_logic;
-		rd_addr : IN    unsigned(bits_of(res_h * res_v - 1) - 1 DOWNTO 0);
+		rd_row  : IN    unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
+		rd_col  : IN    unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
 		rd_data : OUT   std_logic_vector(w_data - 1 DOWNTO 0)
 	);
 END ENTITY mandelbrot_core;
@@ -67,6 +69,18 @@ ARCHITECTURE structural OF mandelbrot_core IS
 	SIGNAL offset_x : unsigned(w_col - 1 DOWNTO 0);
 	SIGNAL offset_y : unsigned(w_row - 1 DOWNTO 0);
 	SIGNAL zoom     : unsigned(w_zoom - 1 DOWNTO 0);
+
+	CONSTANT w_off : natural := w_col + w_row;
+
+	SIGNAL off_src    : unsigned(w_off - 1 DOWNTO 0);
+	SIGNAL cdc1       : unsigned(w_off - 1 DOWNTO 0) := (OTHERS => '0');
+	SIGNAL cdc2       : unsigned(w_off - 1 DOWNTO 0) := (OTHERS => '0');
+	SIGNAL cdc3       : unsigned(w_off - 1 DOWNTO 0) := (OTHERS => '0');
+	SIGNAL off_stable : unsigned(w_off - 1 DOWNTO 0) := (OTHERS => '0');
+	SIGNAL off_x_rd   : unsigned(w_col - 1 DOWNTO 0) := (OTHERS => '0');
+	SIGNAL off_y_rd   : unsigned(w_row - 1 DOWNTO 0) := (OTHERS => '0');
+	SIGNAL rd_addr    : unsigned(w_addr - 1 DOWNTO 0);
+	SIGNAL rst_rd     : std_logic_vector(1 DOWNTO 0) := "11";
 
 	SIGNAL empty : std_logic;
 	SIGNAL en    : std_logic;
@@ -188,6 +202,69 @@ BEGIN
 			iter     => iter,
 			addr_out => addr_out,
 			empty    => empty
+		);
+
+	-- offsets move on clk; the read address is consumed on clk_rd.
+	-- Keep a sample only when two consecutive copies agree, and apply it
+	-- when the scan returns to (0,0), so one frame never mixes two offsets.
+	off_src <= offset_y & offset_x;
+
+	PROCESS (clk_rd, rst) IS
+	BEGIN
+
+		IF (rst = '1') THEN
+			rst_rd <= "11";
+		ELSIF RISING_EDGE(clk_rd) THEN
+			rst_rd <= rst_rd(0) & '0';
+		END IF;
+
+	END PROCESS;
+
+	PROCESS (clk_rd) IS
+	BEGIN
+
+		IF RISING_EDGE(clk_rd) THEN
+			IF (rst_rd(1) = '1') THEN
+				cdc1       <= (OTHERS => '0');
+				cdc2       <= (OTHERS => '0');
+				cdc3       <= (OTHERS => '0');
+				off_stable <= (OTHERS => '0');
+				off_x_rd   <= (OTHERS => '0');
+				off_y_rd   <= (OTHERS => '0');
+			ELSE
+				cdc1 <= off_src;
+				cdc2 <= cdc1;
+				cdc3 <= cdc2;
+
+				IF (cdc2 = cdc3) THEN
+					off_stable <= cdc2;
+				END IF;
+
+				IF ((rd_row = 0) AND (rd_col = 0)) THEN
+					off_x_rd <= off_stable(w_col - 1 DOWNTO 0);
+					off_y_rd <= off_stable(w_off - 1 DOWNTO w_col);
+				END IF;
+			END IF;
+		END IF;
+
+	END PROCESS;
+
+	U_RD_ADDR : ENTITY work.calc_addr
+		GENERIC MAP (
+			res_h => res_h,
+			res_v => res_v
+		)
+		PORT MAP (
+			clk        => clk_rd,
+			rst        => rst_rd(1),
+			en         => rd_en,
+			valid_in   => rd_en,
+			row        => rd_row,
+			col        => rd_col,
+			offset_row => off_y_rd,
+			offset_col => off_x_rd,
+			addr       => rd_addr,
+			valid_out  => OPEN
 		);
 
 	U_MEM : ENTITY work.memory
