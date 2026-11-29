@@ -65,7 +65,6 @@ make clean
 
 - [x] Pipeline the compute path to raise `clk_calc`
 - [ ] Reuse already computed pixels on pan/zoom (only redraw the newly exposed region)
-- [ ] Move the center and the memory offset together, or neither. If the coordinate step shifts down to zero, skip both moves
 - [ ] Move the framebuffer to external SDRAM → higher resolution
 - [ ] Add schematic
 - [ ] Add sample images
