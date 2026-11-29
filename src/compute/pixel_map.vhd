@@ -24,6 +24,8 @@ ENTITY pixel_map IS
 		col      : IN    unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
 		center_x : IN    signed(k - 1 DOWNTO 0);
 		center_y : IN    signed(k - 1 DOWNTO 0);
+		offset_x : IN    unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
+		offset_y : IN    unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
 		zoom     : IN    unsigned(w_zoom - 1 DOWNTO 0);
 		x        : OUT   signed(k - 1 DOWNTO 0);
 		y        : OUT   signed(k - 1 DOWNTO 0);
@@ -38,9 +40,9 @@ END ENTITY pixel_map;
 
 ARCHITECTURE structural OF pixel_map IS
 
-	-- idx_to_coord: diff + prod/2 + n_barrel + registered coord; calc_addr: 1
+	-- idx_to_coord: diff + prod/2 + n_barrel + registered coord; calc_addr: offset, then addr
 	CONSTANT lat_coord : natural := (w_zoom + zoom_bits_per_stage - 1) / zoom_bits_per_stage + 3;
-	CONSTANT lat_addr  : natural := 1;
+	CONSTANT lat_addr  : natural := 2;
 	CONSTANT lat_max   : natural := maximum(lat_coord, lat_addr);
 	CONSTANT dl_coord  : natural := lat_max - lat_coord;
 	CONSTANT dl_addr   : natural := lat_max - lat_addr;
@@ -114,6 +116,8 @@ BEGIN
 			valid_in     => valid_in,
 			row          => row,
 			col          => col,
+			offset_row   => offset_y,
+			offset_col   => offset_x,
 			addr         => addr_raw,
 			valid_out	=> va_raw
 		);

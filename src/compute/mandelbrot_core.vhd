@@ -24,7 +24,7 @@ ENTITY mandelbrot_core IS
 		max_iter            : natural := 255;
 		zoom_max            : natural := 31;
 		w_data              : natural := 8;	-- store iter bits for palette
-		delta               : signed;          -- pan step at zoom=0
+		delta_idx           : natural := 8;    -- pan step in pixels
 		ratio               : signed;          -- coord units per pixel at zoom=0
 		zoom_bits_per_stage : natural := 2     -- barrel slice width in idx_to_coord
 	);
@@ -64,6 +64,8 @@ ARCHITECTURE structural OF mandelbrot_core IS
 
 	SIGNAL center_x : signed(k - 1 DOWNTO 0);
 	SIGNAL center_y : signed(k - 1 DOWNTO 0);
+	SIGNAL offset_x : unsigned(w_col - 1 DOWNTO 0);
+	SIGNAL offset_y : unsigned(w_row - 1 DOWNTO 0);
 	SIGNAL zoom     : unsigned(w_zoom - 1 DOWNTO 0);
 
 	SIGNAL empty : std_logic;
@@ -100,8 +102,11 @@ BEGIN
 	U_NAV : ENTITY work.navigator
 		GENERIC MAP (
 			k           => k,
+			res_h       => res_h,
+			res_v       => res_v,
 			zoom_max	=> zoom_max,
-			delta       => delta
+			delta_idx   => delta_idx,
+			ratio       => ratio
 		)
 		PORT MAP (
 			clk      => clk,
@@ -114,6 +119,8 @@ BEGIN
 			dec_zoom => dec_zoom,
 			center_x => center_x,
 			center_y => center_y,
+			offset_x => offset_x,
+			offset_y => offset_y,
 			zoom     => zoom
 		);
 
@@ -151,6 +158,8 @@ BEGIN
 			col           => col,
 			center_x      => center_x,
 			center_y      => center_y,
+			offset_x      => offset_x,
+			offset_y      => offset_y,
 			zoom          => zoom,
 			x             => x,
 			y             => y,

@@ -41,8 +41,8 @@ ARCHITECTURE structural OF main IS
 
 	-- pixel step at zoom 0 ≈ 4/320 = 3/240 in Q32 (same as Tang BASE)
 	CONSTANT ratio_c : signed(k - 1 DOWNTO 0) := to_signed(16#03333333#, k);
-	-- pan step = 8 pixels at zoom 0
-	CONSTANT delta_c : signed(k - 1 DOWNTO 0) := shift_left(ratio_c, 3);
+	-- pan step in pixels
+	CONSTANT delta_idx_c : natural := 8;
 
 	COMPONENT clkdiv IS
 		GENERIC (
@@ -206,14 +206,14 @@ BEGIN
 	---------------------------------------------------------------------------
 	MB : ENTITY work.mandelbrot_core
 		GENERIC MAP (
-			k        => K,
-			res_h    => RES_H,
-			res_v    => RES_V,
-			max_iter => MAX_ITER,
-			zoom_max => ZOOM_MAX,
-			w_data   => W_DATA,
-			delta    => DELTA_C,
-			ratio    => RATIO_C
+			k         => K,
+			res_h     => RES_H,
+			res_v     => RES_V,
+			max_iter  => MAX_ITER,
+			zoom_max  => ZOOM_MAX,
+			w_data    => W_DATA,
+			delta_idx => DELTA_IDX_C,
+			ratio     => RATIO_C
 		)
 		PORT MAP (
 			clk      => clk_calc,

@@ -10,6 +10,7 @@ add_file src/compute/calc_addr.vhd
 add_file src/compute/iterator.vhd
 add_file src/compute/idx_to_coord.vhd
 add_file src/compute/pan.vhd
+add_file src/compute/idx_offset.vhd
 add_file src/compute/memory.vhd
 add_file src/compute/scheduler.vhd
 add_file src/compute/pixel_map.vhd

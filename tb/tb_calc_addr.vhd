@@ -1,5 +1,5 @@
--- VUnit testbench for calc_addr: addr = RES_H * row + col (registered on en)
--- valid_out tracks valid_in when en=1 (pipeline propagate)
+-- VUnit testbench for calc_addr: addr = RES_H * row_mem + col_mem
+-- Two enabled cycles: offset, then the flat address. valid_out follows valid_in.
 
 LIBRARY ieee;
 	USE ieee.std_logic_1164.ALL;
@@ -24,14 +24,16 @@ ARCHITECTURE sim OF tb_calc_addr IS
 	CONSTANT w_addr		: natural := bits_of(res_h * res_v - 1);
 	CONSTANT clk_period	: time    := 10 ns;
 
-	SIGNAL clk       : std_logic := '0';
-	SIGNAL rst       : std_logic;
-	SIGNAL en        : std_logic;
-	SIGNAL valid_in  : std_logic;
-	SIGNAL row       : unsigned(w_row - 1 DOWNTO 0);
-	SIGNAL col       : unsigned(w_col - 1 DOWNTO 0);
-	SIGNAL addr      : unsigned(w_addr - 1 DOWNTO 0);
-	SIGNAL valid_out : std_logic;
+	SIGNAL clk        : std_logic                    := '0';
+	SIGNAL rst        : std_logic;
+	SIGNAL en         : std_logic;
+	SIGNAL valid_in   : std_logic;
+	SIGNAL row        : unsigned(w_row - 1 DOWNTO 0);
+	SIGNAL col        : unsigned(w_col - 1 DOWNTO 0);
+	SIGNAL offset_row : unsigned(w_row - 1 DOWNTO 0) := (OTHERS => '0');
+	SIGNAL offset_col : unsigned(w_col - 1 DOWNTO 0) := (OTHERS => '0');
+	SIGNAL addr       : unsigned(w_addr - 1 DOWNTO 0);
+	SIGNAL valid_out  : std_logic;
 
 	PROCEDURE do_rst (
 		SIGNAL rst_s         : OUT std_logic;
@@ -69,6 +71,7 @@ ARCHITECTURE sim OF tb_calc_addr IS
 		valid_in_s	<= '1';
 		en_s          <= '1';
 		WAIT UNTIL rising_edge(clk_s);
+		WAIT UNTIL rising_edge(clk_s);
 		en_s          <= '0';
 		WAIT FOR 1 ns;
 		check_equal(to_integer(addr_s), RES_H * r + c, msg);
@@ -90,6 +93,8 @@ BEGIN
 			valid_in     => valid_in,
 			row          => row,
 			col          => col,
+			offset_row   => offset_row,
+			offset_col   => offset_col,
 			addr         => addr,
 			valid_out	=> valid_out
 		);
@@ -143,6 +148,7 @@ BEGIN
 				valid_in <= '0';
 				en       <= '1';
 				WAIT UNTIL rising_edge(clk);
+				WAIT UNTIL rising_edge(clk);
 				en       <= '0';
 				WAIT FOR 1 ns;
 				check_equal(valid_out, '0', "bubble: valid_out follows 0");
@@ -151,6 +157,7 @@ BEGIN
 				-- then a valid sample
 				valid_in	<= '1';
 				en          <= '1';
+				WAIT UNTIL rising_edge(clk);
 				WAIT UNTIL rising_edge(clk);
 				en          <= '0';
 				WAIT FOR 1 ns;

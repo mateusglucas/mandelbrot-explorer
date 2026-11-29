@@ -18,6 +18,7 @@ lib.add_source_files(ROOT / "src" / "compute" / "calc_addr.vhd")
 lib.add_source_files(ROOT / "src" / "compute" / "iterator.vhd")
 lib.add_source_files(ROOT / "src" / "compute" / "idx_to_coord.vhd")
 lib.add_source_files(ROOT / "src" / "compute" / "pan.vhd")
+lib.add_source_files(ROOT / "src" / "compute" / "idx_offset.vhd")
 lib.add_source_files(ROOT / "src" / "compute" / "memory.vhd")
 lib.add_source_files(ROOT / "src" / "compute" / "scheduler.vhd")
 lib.add_source_files(ROOT / "src" / "compute" / "pixel_map.vhd")
@@ -92,9 +93,9 @@ tb_cnt.add_config(name="max16", generics={"MAX": 16})  # power of 2
 tb_cnt.add_config(name="max32", generics={"MAX": 32})  # power of 2
 
 tb_nav = lib.entity("tb_navigator")
-tb_nav.add_config(name="z5_d256", generics={"ZOOM_MAX": 5, "DELTA_FP": 256})
-tb_nav.add_config(name="z10_d16", generics={"ZOOM_MAX": 10, "DELTA_FP": 16})
-tb_nav.add_config(name="z8_d256", generics={"ZOOM_MAX": 8, "DELTA_FP": 256})
+tb_nav.add_config(name="z5_d256", generics={"ZOOM_MAX": 5, "RATIO_FP": 256})
+tb_nav.add_config(name="z10_r1024", generics={"ZOOM_MAX": 10, "RATIO_FP": 1024})
+tb_nav.add_config(name="z8_d256", generics={"ZOOM_MAX": 8, "RATIO_FP": 256})
 
 tb_mb = lib.entity("tb_mandelbrot_core")
 tb_mb.add_config(name="4x3", generics={"RES_H": 4, "RES_V": 3, "MAX_ITER": 16})

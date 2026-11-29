@@ -13,7 +13,8 @@ ENTITY tb_navigator IS
 		runner_cfg	: string;
 		k             : natural := 16;
 		zoom_max      : natural := 5;
-		delta_fp      : integer := 256
+		ratio_fp      : integer := 256;
+		delta_idx     : natural := 1
 	);
 END ENTITY tb_navigator;
 
@@ -21,7 +22,8 @@ ARCHITECTURE sim OF tb_navigator IS
 
 	CONSTANT w_zoom		: natural                := bits_of(zoom_max);
 	CONSTANT clk_period	: time                   := 10 ns;
-	CONSTANT delta_c       : signed(k - 1 DOWNTO 0) := to_signed(delta_fp, k);
+	CONSTANT ratio_c       : signed(k - 1 DOWNTO 0) := to_signed(ratio_fp, k);
+	CONSTANT delta_c       : signed(k - 1 DOWNTO 0) := resize(resize(ratio_c, k) * delta_idx, k);
 
 	SIGNAL clk      : std_logic := '0';
 	SIGNAL rst      : std_logic;
@@ -112,7 +114,8 @@ BEGIN
 		GENERIC MAP (
 			k           => k,
 			zoom_max	=> zoom_max,
-			delta       => DELTA_C
+			delta_idx   => delta_idx,
+			ratio       => RATIO_C
 		)
 		PORT MAP (
 			clk      => clk,
@@ -125,6 +128,8 @@ BEGIN
 			dec_zoom => dec_zoom,
 			center_x => center_x,
 			center_y => center_y,
+			offset_x => OPEN,
+			offset_y => OPEN,
 			zoom     => zoom
 		);
 

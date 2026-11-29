@@ -27,13 +27,13 @@ ARCHITECTURE sim OF tb_pixel_map IS
 	CONSTANT w_col         : natural                := bits_of(res_h - 1);
 	CONSTANT w_addr		: natural                := bits_of(res_h * res_v - 1);
 	CONSTANT lat_coord     : natural                := (w_zoom + zoom_bits_per_stage - 1) / zoom_bits_per_stage + 3;
-	CONSTANT lat_addr      : natural                := 1;
+	CONSTANT lat_addr      : natural                := 2;
 	CONSTANT lat_max       : natural                := maximum(lat_coord, lat_addr);
 	CONSTANT clk_period	: time                   := 10 ns;
 	CONSTANT ratio_c       : signed(k - 1 DOWNTO 0) := to_signed(ratio_fp, k);
 	CONSTANT one           : signed(k - 1 DOWNTO 0) := to_signed(2 ** (k - 4), k);
 
-	SIGNAL clk        : std_logic := '0';
+	SIGNAL clk        : std_logic                    := '0';
 	SIGNAL rst        : std_logic;
 	SIGNAL en         : std_logic;
 	SIGNAL valid_in   : std_logic;
@@ -41,6 +41,8 @@ ARCHITECTURE sim OF tb_pixel_map IS
 	SIGNAL col        : unsigned(w_col - 1 DOWNTO 0);
 	SIGNAL center_x   : signed(k - 1 DOWNTO 0);
 	SIGNAL center_y   : signed(k - 1 DOWNTO 0);
+	SIGNAL offset_x   : unsigned(w_col - 1 DOWNTO 0) := (OTHERS => '0');
+	SIGNAL offset_y   : unsigned(w_row - 1 DOWNTO 0) := (OTHERS => '0');
 	SIGNAL zoom       : unsigned(w_zoom - 1 DOWNTO 0);
 	SIGNAL x          : signed(k - 1 DOWNTO 0);
 	SIGNAL y          : signed(k - 1 DOWNTO 0);
@@ -160,6 +162,8 @@ BEGIN
 			col           => col,
 			center_x      => center_x,
 			center_y      => center_y,
+			offset_x      => offset_x,
+			offset_y      => offset_y,
 			zoom          => zoom,
 			x             => x,
 			y             => y,

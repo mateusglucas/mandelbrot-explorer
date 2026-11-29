@@ -1,7 +1,9 @@
--- This entity calculates the address of a pixel in the framebuffer based on the row and column of the pixel.
--- The address is calculated as follows:
--- addr = RES_H * row + col
--- where RES_H is the horizontal resolution of the screen, row is the row of the pixel and col is the column of the pixel.
+-- Address of a pixel in the framebuffer, with a circular scroll offset:
+--   row_mem = (row + offset_row) mod RES_V
+--   col_mem = (col + offset_col) mod RES_H
+--   addr    = RES_H * row_mem + col_mem
+-- The mod is a single conditional subtract, which is exact because both
+-- addends are smaller than the resolution, so the sum never wraps twice.
 
 LIBRARY ieee;
 	USE ieee.std_logic_1164.ALL;
@@ -14,36 +16,62 @@ ENTITY calc_addr IS
 		res_v	: natural := 240
 	);
 	PORT (
-		clk       : IN    std_logic;
-		rst       : IN    std_logic;
-		en        : IN    std_logic;
-		valid_in  : IN    std_logic;
-		row       : IN    unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
-		col 	  : IN    unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
-		addr	  : OUT   unsigned(bits_of(res_h * res_v - 1) - 1 DOWNTO 0);
-		valid_out : OUT   std_logic
+		clk        : IN    std_logic;
+		rst        : IN    std_logic;
+		en         : IN    std_logic;
+		valid_in   : IN    std_logic;
+		row        : IN    unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
+		col        : IN    unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
+		offset_row : IN    unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
+		offset_col : IN    unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
+		addr       : OUT   unsigned(bits_of(res_h * res_v - 1) - 1 DOWNTO 0);
+		valid_out  : OUT   std_logic
 	);
 END ENTITY calc_addr;
 
 ARCHITECTURE structural OF calc_addr IS
 
-	SIGNAL valid_out_r : std_logic;
+	SIGNAL valid_r : std_logic_vector(1 DOWNTO 0);
 
 	CONSTANT w_addr : natural := bits_of(res_h * res_v - 1);
 
+	SIGNAL row_mem : unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
+	SIGNAL col_mem : unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
+
 BEGIN
 
-	valid_out <= valid_out_r;
+	valid_out <= valid_r(1);
 
 	PROCESS (clk) IS
+
+		VARIABLE row_sum : unsigned(bits_of(2 * (res_v - 1)) - 1 DOWNTO 0);
+		VARIABLE col_sum : unsigned(bits_of(2 * (res_h - 1)) - 1 DOWNTO 0);
+
 	BEGIN
 
 		IF RISING_EDGE(clk) THEN
 			IF (rst = '1') THEN
-				valid_out_r <= '0';
+				valid_r <= (OTHERS => '0');
 			ELSIF (en = '1') THEN
-				addr        <= resize(to_unsigned(res_h, bits_of(res_h)) * row, w_addr) + resize(col, w_addr);
-				valid_out_r <= valid_in;
+				-- first stage: add offset
+				row_sum := resize(row, bits_of(2 * (res_v - 1))) + resize(offset_row, bits_of(2 * (res_v - 1)));
+				col_sum := resize(col, bits_of(2 * (res_h - 1))) + resize(offset_col, bits_of(2 * (res_h - 1)));
+
+				IF (row_sum >= res_v) THEN
+					row_sum := row_sum - to_unsigned(res_v, bits_of(2 * (res_v - 1)));
+				END IF;
+
+				IF (col_sum >= res_h) THEN
+					col_sum := col_sum - to_unsigned(res_h, bits_of(2 * (res_h - 1)));
+				END IF;
+
+				row_mem    <= resize(row_sum, bits_of(res_v - 1));
+				col_mem    <= resize(col_sum, bits_of(res_h - 1));
+				valid_r(0) <= valid_in;
+
+				-- second stage: calculate address
+				addr       <= resize(to_unsigned(res_h, bits_of(res_h)) * row_mem, w_addr) + resize(col_mem, w_addr);
+				valid_r(1) <= valid_r(0);
 			END IF;
 		END IF;
 

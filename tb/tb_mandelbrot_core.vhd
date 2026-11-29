@@ -18,7 +18,6 @@ ENTITY tb_mandelbrot_core IS
 		max_iter      : natural := 16;
 		zoom_max      : natural := 7;
 		w_data		: natural := 3;
-		delta_fp      : integer := 256;
 		ratio_fp      : integer := 4096
 	);
 END ENTITY tb_mandelbrot_core;
@@ -28,7 +27,6 @@ ARCHITECTURE sim OF tb_mandelbrot_core IS
 	CONSTANT clk_period	: time                   := 10 ns;
 	CONSTANT n_pix         : natural                := res_h * res_v;
 	CONSTANT w_addr		: natural                := bits_of(n_pix - 1);
-	CONSTANT delta_c       : signed(k - 1 DOWNTO 0) := to_signed(delta_fp, k);
 	CONSTANT ratio_c       : signed(k - 1 DOWNTO 0) := to_signed(ratio_fp, k);
 
 	SIGNAL clk      : std_logic := '0';
@@ -58,7 +56,6 @@ BEGIN
 			max_iter => max_iter,
 			zoom_max => zoom_max,
 			w_data   => w_data,
-			delta    => DELTA_C,
 			ratio    => RATIO_C
 		)
 		PORT MAP (

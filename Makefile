@@ -27,6 +27,7 @@ GHDL_SRCS ?= \
 	src/compute/iterator.vhd \
 	src/compute/idx_to_coord.vhd \
 	src/compute/pan.vhd \
+	src/compute/idx_offset.vhd \
 	src/compute/memory.vhd \
 	src/compute/scheduler.vhd \
 	src/compute/pixel_map.vhd \
