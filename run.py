@@ -12,6 +12,7 @@ vu.add_vhdl_builtins()
 # Nome "lib" (VUnit não deixa chamar de "work"). Dentro dos .vhd, "work" = lib atual.
 lib = vu.add_library("lib")
 lib.add_source_files(ROOT / "src" / "common" / "utils.vhd")
+lib.add_source_files(ROOT / "src" / "board" / "config.vhd")
 lib.add_source_files(ROOT / "src" / "common" / "pipe_delay.vhd")
 lib.add_source_files(ROOT / "src" / "common" / "counter.vhd")
 lib.add_source_files(ROOT / "src" / "compute" / "calc_addr.vhd")
@@ -59,7 +60,7 @@ tb_idx.add_config(name="res320_n2", generics={"RES": 320, "W_ZOOM": 5, "RATIO_FP
 tb_idx.add_config(name="res320_n5", generics={"RES": 320, "W_ZOOM": 5, "RATIO_FP": 2048, "ZOOM_BITS_PER_STAGE": 5})
 
 tb_pan = lib.entity("tb_pan")
-# DELTA_FP bit pattern; 256>>zoom, clamps to 1 at high zoom
+# DELTA_FP bit pattern; 256>>zoom, a zero step leaves the center unchanged
 tb_pan.add_config(name="d256", generics={"DELTA_FP": 256})
 tb_pan.add_config(name="d16", generics={"DELTA_FP": 16})
 

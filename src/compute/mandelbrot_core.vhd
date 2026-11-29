@@ -73,14 +73,14 @@ ARCHITECTURE structural OF mandelbrot_core IS
 	CONSTANT w_off : natural := w_col + w_row;
 
 	SIGNAL off_src    : unsigned(w_off - 1 DOWNTO 0);
-	SIGNAL cdc1       : unsigned(w_off - 1 DOWNTO 0) := (OTHERS => '0');
-	SIGNAL cdc2       : unsigned(w_off - 1 DOWNTO 0) := (OTHERS => '0');
-	SIGNAL cdc3       : unsigned(w_off - 1 DOWNTO 0) := (OTHERS => '0');
-	SIGNAL off_stable : unsigned(w_off - 1 DOWNTO 0) := (OTHERS => '0');
-	SIGNAL off_x_rd   : unsigned(w_col - 1 DOWNTO 0) := (OTHERS => '0');
-	SIGNAL off_y_rd   : unsigned(w_row - 1 DOWNTO 0) := (OTHERS => '0');
+	SIGNAL cdc1       : unsigned(w_off - 1 DOWNTO 0);
+	SIGNAL cdc2       : unsigned(w_off - 1 DOWNTO 0);
+	SIGNAL cdc3       : unsigned(w_off - 1 DOWNTO 0);
+	SIGNAL off_stable : unsigned(w_off - 1 DOWNTO 0);
+	SIGNAL off_x_rd   : unsigned(w_col - 1 DOWNTO 0);
+	SIGNAL off_y_rd   : unsigned(w_row - 1 DOWNTO 0);
 	SIGNAL rd_addr    : unsigned(w_addr - 1 DOWNTO 0);
-	SIGNAL rst_rd     : std_logic_vector(1 DOWNTO 0) := "11";
+	SIGNAL rst_rd     : std_logic_vector(1 DOWNTO 0);
 
 	SIGNAL empty : std_logic;
 	SIGNAL en    : std_logic;

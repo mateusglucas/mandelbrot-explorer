@@ -4,6 +4,7 @@
 set_device -name GW2AR-18C GW2AR-LV18QN88C8/I7
 
 add_file src/common/utils.vhd
+add_file src/board/config.vhd
 add_file src/common/pipe_delay.vhd
 add_file src/common/counter.vhd
 add_file src/compute/calc_addr.vhd

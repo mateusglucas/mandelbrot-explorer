@@ -1,5 +1,6 @@
 -- VUnit testbench for pan:
---   center +=/-= max(SHIFT_RIGHT(DELTA, zoom), 1) when inc XOR dec
+--   center +=/-= SHIFT_RIGHT(DELTA, zoom) when inc XOR dec
+--   a shift that lands on 0 leaves the center unchanged
 --   rst clears center to 0
 
 LIBRARY ieee;
@@ -34,18 +35,9 @@ ARCHITECTURE sim OF tb_pan IS
 	FUNCTION step_of (
 		CONSTANT z : natural
 	) RETURN signed IS
-
-		VARIABLE d : signed(K - 1 DOWNTO 0);
-
 	BEGIN
 
-		d := shift_right(resize(DELTA_C, K), z);
-
-		IF (d = 0) THEN
-			d := to_signed(1, K);
-		END IF;
-
-		RETURN d;
+		RETURN shift_right(resize(DELTA_C, K), z);
 
 	END FUNCTION step_of;
 
@@ -151,21 +143,21 @@ BEGIN
 				tick(clk);
 				WAIT FOR 1 ns;
 				check_equal(center, step_of(2), "inc zoom=2");
-			ELSIF run("clamp_to_one") THEN
-				-- large zoom => SHIFT_RIGHT goes to 0 => step forced to 1
+			ELSIF run("zero_step_holds") THEN
+				-- large zoom => SHIFT_RIGHT goes to 0 => center stays
 				do_reset(rst, inc, dec_s, clk);
 				zoom  <= to_unsigned(k - 2, w_zoom);
 				inc   <= '1';
 				dec_s <= '0';
 				tick(clk);
 				WAIT FOR 1 ns;
-				check_equal(center, to_signed(1, k), "inc clamps to +1");
+				check_equal(center, to_signed(0, k), "inc of zero step stays");
 
 				dec_s <= '1';
 				inc   <= '0';
 				tick(clk);
 				WAIT FOR 1 ns;
-				check_equal(center, to_signed(0, k), "dec clamps to -1");
+				check_equal(center, to_signed(0, k), "dec of zero step stays");
 			ELSIF run("hold") THEN
 				do_reset(rst, inc, dec_s, clk);
 				zoom  <= to_unsigned(0, w_zoom);

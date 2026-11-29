@@ -21,6 +21,7 @@ BAUD            ?= 115200
 # análise rápida (sem IP Gowin: pll/hdmi)
 GHDL_SRCS ?= \
 	src/common/utils.vhd \
+	src/board/config.vhd \
 	src/common/pipe_delay.vhd \
 	src/common/counter.vhd \
 	src/compute/calc_addr.vhd \

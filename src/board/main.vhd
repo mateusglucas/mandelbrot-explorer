@@ -7,6 +7,7 @@
 LIBRARY ieee;
 	USE ieee.std_logic_1164.ALL;
 	USE ieee.numeric_std.ALL;
+	USE work.config.ALL;
 	USE work.utils.ALL;
 
 ENTITY main IS
@@ -30,18 +31,11 @@ ARCHITECTURE structural OF main IS
 	CONSTANT calc_odiv   : integer := 4;
 	CONSTANT clk_calc_hz : natural := 135_000_000;
 
-	CONSTANT k        : natural := 36;
 	CONSTANT res_h    : natural := 320;
 	CONSTANT res_v    : natural := 240;
 	CONSTANT max_iter : natural := 255;
-	CONSTANT zoom_max : natural := 25;
 	CONSTANT w_data   : natural := 8;
 	CONSTANT w_zoom   : natural := bits_of(zoom_max);
-
-	-- pixel step at zoom 0 = 4.0625/320 in Q4.32
-	CONSTANT ratio_c : signed(k - 1 DOWNTO 0) := to_signed(16#03400000#, k);
-	-- pan step in pixels
-	CONSTANT delta_idx_c : natural := 8;
 
 	COMPONENT clkdiv IS
 		GENERIC (

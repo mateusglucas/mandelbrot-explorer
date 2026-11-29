@@ -39,9 +39,6 @@ BEGIN
 				center_i <= (OTHERS => '0');
 			ELSIF (inc = '1' XOR dec = '1') THEN
 				delta_shifted := SHIFT_RIGHT(RESIZE(delta, k), TO_INTEGER(zoom));
-				IF (delta_shifted = 0) THEN
-					delta_shifted := TO_SIGNED(1, k);
-				END IF;
 
 				IF (inc = '1') THEN
 					center_i <= center_i + delta_shifted;

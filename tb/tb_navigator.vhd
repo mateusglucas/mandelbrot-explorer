@@ -40,18 +40,9 @@ ARCHITECTURE sim OF tb_navigator IS
 	FUNCTION step_of (
 		CONSTANT z : natural
 	) RETURN signed IS
-
-		VARIABLE d : signed(K - 1 DOWNTO 0);
-
 	BEGIN
 
-		d := shift_right(resize(DELTA_C, K), z);
-
-		IF (d = 0) THEN
-			d := to_signed(1, K);
-		END IF;
-
-		RETURN d;
+		RETURN shift_right(resize(DELTA_C, K), z);
 
 	END FUNCTION step_of;
 
