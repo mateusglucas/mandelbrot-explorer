@@ -6,7 +6,9 @@
 -- Control:
 --   en(scheduler, pixel_map) = empty
 --   load = empty AND valid_out
---   nav_pulse = OR(inc/dec) → rst of scheduler, pixel_map, iterator
+--   rst_compute = rst OR any nav pulse (restarts scheduler, pixel_map, iterator)
+--   full scan on reset or zoom, and on a pan whose frame is not yet in memory
+--   a pan of a committed frame scans only the newly exposed strip
 --   navigator / memory write side: rst_global only
 --   wr_en = done
 
@@ -60,9 +62,13 @@ ARCHITECTURE structural OF mandelbrot_core IS
 	CONSTANT mem_size : natural := res_h * res_v;
 	CONSTANT w_row    : natural := bits_of(res_v - 1);
 	CONSTANT w_col    : natural := bits_of(res_h - 1);
+	-- pixel_map latency (idx_to_coord) plus the 4 iterator stages
+	CONSTANT max_flight : natural := (w_zoom + zoom_bits_per_stage - 1) / zoom_bits_per_stage + 7;
 
-	SIGNAL nav_pulse      : std_logic;
-	SIGNAL rst_compute	: std_logic;
+	SIGNAL nav_pulse   : std_logic;
+	SIGNAL zoom_pulse  : std_logic;
+	SIGNAL rst_compute : std_logic;
+	SIGNAL full_scan   : std_logic;
 
 	SIGNAL center_x : signed(k - 1 DOWNTO 0);
 	SIGNAL center_y : signed(k - 1 DOWNTO 0);
@@ -85,9 +91,15 @@ ARCHITECTURE structural OF mandelbrot_core IS
 	SIGNAL empty : std_logic;
 	SIGNAL en    : std_logic;
 
-	SIGNAL row			: unsigned(w_row - 1 DOWNTO 0);
-	SIGNAL col			: unsigned(w_col - 1 DOWNTO 0);
-	SIGNAL sched_valid	: std_logic;
+	SIGNAL row         : unsigned(w_row - 1 DOWNTO 0);
+	SIGNAL col         : unsigned(w_col - 1 DOWNTO 0);
+	SIGNAL sched_valid : std_logic;
+	SIGNAL sched_done  : std_logic;
+
+	-- pixels captured by pixel_map and not yet written
+	SIGNAL outstanding : unsigned(bits_of(max_flight) - 1 DOWNTO 0);
+	SIGNAL capture     : std_logic;
+	SIGNAL idle        : std_logic;
 
 	SIGNAL x         : signed(k - 1 DOWNTO 0);
 	SIGNAL y         : signed(k - 1 DOWNTO 0);
@@ -104,11 +116,18 @@ ARCHITECTURE structural OF mandelbrot_core IS
 BEGIN
 
 	-- any navigation change restarts the compute pipeline
-	nav_pulse   <= inc_x OR dec_x OR inc_y OR dec_y OR inc_zoom OR dec_zoom;
+	zoom_pulse  <= inc_zoom OR dec_zoom;
+	nav_pulse   <= inc_x OR dec_x OR inc_y OR dec_y OR zoom_pulse;
 	rst_compute <= rst OR nav_pulse;
+	-- zoom and reset invalidate every pixel; a pan reuses the frame only
+	-- when the scheduler reports it and nothing is left in the pipes
+	full_scan <= rst OR zoom_pulse;
 
-	en   <= empty;
-	load <= empty AND valid_out;
+	en      <= empty;
+	load    <= empty AND valid_out;
+	capture <= en AND sched_valid;
+	idle    <= '1' WHEN (sched_done = '1') AND (outstanding = 0) ELSE
+	           '0';
 
 	-- store low W_DATA bits of iter (palette expects raw count)
 	wr_data <= std_logic_vector(resize(iter, w_data));
@@ -142,17 +161,42 @@ BEGIN
 
 	U_SCHED : ENTITY work.scheduler
 		GENERIC MAP (
-			res_h	=> res_h,
-			res_v	=> res_v
+			res_h     => res_h,
+			res_v     => res_v,
+			delta_idx => delta_idx
 		)
 		PORT MAP (
 			clk   => clk,
 			rst   => rst_compute,
+			full  => full_scan,
+			idle  => idle,
+			inc_x => inc_x,
+			dec_x => dec_x,
+			inc_y => inc_y,
+			dec_y => dec_y,
 			en    => en,
 			row   => row,
 			col   => col,
-			valid => sched_valid
+			valid => sched_valid,
+			done  => sched_done
 		);
+
+	-- One count per pixel from the moment pixel_map samples it until the
+	-- iterator writes it. A transfer between the two does not change the total.
+	PROCESS (clk) IS
+	BEGIN
+
+		IF RISING_EDGE(clk) THEN
+			IF (rst_compute = '1') THEN
+				outstanding <= (OTHERS => '0');
+			ELSIF ((capture = '1') AND (done = '0')) THEN
+				outstanding <= outstanding + 1;
+			ELSIF ((done = '1') AND (capture = '0') AND (outstanding /= 0)) THEN
+				outstanding <= outstanding - 1;
+			END IF;
+		END IF;
+
+	END PROCESS;
 
 	U_MAP : ENTITY work.pixel_map
 		GENERIC MAP (

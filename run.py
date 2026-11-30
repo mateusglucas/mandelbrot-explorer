@@ -69,9 +69,10 @@ tb_mem = lib.entity("tb_memory")
 tb_mem.add_config(name="small", generics={"MEM_SIZE": 12, "W_DATA": 3})
 
 tb_sched = lib.entity("tb_scheduler")
-tb_sched.add_config(name="3x2", generics={"RES_H": 3, "RES_V": 2})
-tb_sched.add_config(name="4x3", generics={"RES_H": 4, "RES_V": 3})
-tb_sched.add_config(name="5x5", generics={"RES_H": 5, "RES_V": 5})
+tb_sched.add_config(name="3x2", generics={"RES_H": 3, "RES_V": 2, "DELTA_IDX": 1})
+tb_sched.add_config(name="4x3", generics={"RES_H": 4, "RES_V": 3, "DELTA_IDX": 1})
+tb_sched.add_config(name="5x5", generics={"RES_H": 5, "RES_V": 5, "DELTA_IDX": 2})
+tb_sched.add_config(name="6x4_d4", generics={"RES_H": 6, "RES_V": 4, "DELTA_IDX": 4})
 
 tb_ca = lib.entity("tb_pixel_map")
 tb_ca.add_config(name="5x4_r1", generics={"RES_H": 5, "RES_V": 4, "RATIO_FP": 4096})
@@ -99,7 +100,7 @@ tb_nav.add_config(name="z10_r1024", generics={"ZOOM_MAX": 10, "RATIO_FP": 1024})
 tb_nav.add_config(name="z8_d256", generics={"ZOOM_MAX": 8, "RATIO_FP": 256})
 
 tb_mb = lib.entity("tb_mandelbrot_core")
-tb_mb.add_config(name="4x3", generics={"RES_H": 4, "RES_V": 3, "MAX_ITER": 16})
+tb_mb.add_config(name="4x3", generics={"RES_H": 4, "RES_V": 3, "MAX_ITER": 16, "DELTA_IDX": 1})
 
 tb_cmd = lib.entity("tb_commands")
 tb_cmd.add_config(name="default")

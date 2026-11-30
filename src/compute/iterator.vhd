@@ -85,6 +85,8 @@ BEGIN
 		IF (RISING_EDGE(clk)) THEN
 			IF (rst = '1') THEN
 				valid <= (OTHERS => '0');
+				-- drop a done that would otherwise stick and write one extra pixel
+				done_aux <= '0';
 			ELSE
 				-- first stage
 				IF (load = '1') THEN
