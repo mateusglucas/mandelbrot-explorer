@@ -52,6 +52,7 @@ Then log out and back in (`dialout` group + FTDI udev rule).
 make sync      # Python deps (uv)
 make test      # VUnit (make test p=8 ARGS='*tb_pipe*')
 make check     # GHDL analyze
+make image     # one 320×240 frame → sim/out/mandelbrot.png (GHDL, several minutes)
 make lint      # VSG
 make fmt       # VSG --fix
 make build     # Gowin bitstream

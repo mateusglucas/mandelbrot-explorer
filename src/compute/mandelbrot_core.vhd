@@ -42,7 +42,8 @@ ENTITY mandelbrot_core IS
 		inc_zoom	: IN    std_logic;
 		dec_zoom	: IN    std_logic;
 
-		zoom_out	: OUT   unsigned(bits_of(zoom_max) - 1 DOWNTO 0);
+		zoom_out    : OUT   unsigned(bits_of(zoom_max) - 1 DOWNTO 0);
+		frame_ready : OUT   std_logic; -- previous pass is fully in memory
 
 		-- memory read port (video). Row/col are in the clk_rd domain;
 		-- offsets are synchronized across and applied by calc_addr.
@@ -123,11 +124,12 @@ BEGIN
 	-- when the scheduler reports it and nothing is left in the pipes
 	full_scan <= rst OR zoom_pulse;
 
-	en      <= empty;
-	load    <= empty AND valid_out;
-	capture <= en AND sched_valid;
-	idle    <= '1' WHEN (sched_done = '1') AND (outstanding = 0) ELSE
-	           '0';
+	en          <= empty;
+	load        <= empty AND valid_out;
+	capture     <= en AND sched_valid;
+	idle        <= '1' WHEN (sched_done = '1') AND (outstanding = 0) ELSE
+	               '0';
+	frame_ready <= idle;
 
 	-- store low W_DATA bits of iter (palette expects raw count)
 	wr_data <= std_logic_vector(resize(iter, w_data));

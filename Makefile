@@ -9,6 +9,7 @@
 #   make flash   — grava impl/pnr/mandelbrot_explorer.fs na placa
 #   make serial  — abre UART de navegação (screen)
 #   make all     — build && flash
+#   make image   — simula um quadro e grava sim/out/mandelbrot.png
 #   make clean   — remove artefatos GHDL/Gowin locais
 
 GOWIN_HOME      ?= $(HOME)/gowin/IDE
@@ -45,10 +46,14 @@ PYTHON ?= $(UV) run python
 
 VSG_CFG ?= vsg.yaml
 
-.PHONY: help check analyze test test-vunit sync lint fmt build flash serial uart all clean
+IMAGE_DIR ?= sim/out
+IMAGE_PPM ?= $(IMAGE_DIR)/mandelbrot.ppm
+IMAGE_PNG ?= $(IMAGE_DIR)/mandelbrot.png
+
+.PHONY: help check analyze test test-vunit sync lint fmt build flash serial uart image all clean
 
 help:
-	@echo "targets: sync | test | check | lint | fmt | build | flash | serial | all | clean"
+	@echo "targets: sync | test | check | lint | fmt | image | build | flash | serial | all | clean"
 	@echo "  PORT=$(PORT)  BITSTREAM=$(BITSTREAM)"
 	@echo "  make test p=8"
 
@@ -96,8 +101,22 @@ $(BITSTREAM):
 serial uart:
 	./tools/uart_nav.sh $(PORT)
 
+# One 320x240 frame through mandelbrot_core, colored by the palette ROM.
+# ghdl-gcc compiles the model. A frame is a few million cycles; expect several minutes.
+GHDL_IMAGE ?= ghdl-gcc
+image: $(IMAGE_PNG)
+
+$(IMAGE_PPM): sim/tb_capture.vhd $(GHDL_SRCS)
+	mkdir -p $(IMAGE_DIR)
+	$(GHDL_IMAGE) -a --std=08 --workdir=$(IMAGE_DIR) $(GHDL_SRCS) sim/tb_capture.vhd
+	$(GHDL_IMAGE) -e --std=08 -O2 --workdir=$(IMAGE_DIR) -o $(IMAGE_DIR)/tb_capture tb_capture
+	$(IMAGE_DIR)/tb_capture --ieee-asserts=disable --unbuffered
+
+$(IMAGE_PNG): $(IMAGE_PPM) tools/ppm_to_png.py
+	python3 tools/ppm_to_png.py $(IMAGE_PPM) $(IMAGE_PNG)
+
 all: build flash
 
 clean:
 	rm -f *.o *.cf work-obj93.cf
-	rm -rf impl/gwsynthesis impl/pnr impl/temp
+	rm -rf impl/gwsynthesis impl/pnr impl/temp $(IMAGE_DIR)
