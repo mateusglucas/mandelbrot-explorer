@@ -53,6 +53,7 @@ make sync      # Python deps (uv)
 make test      # VUnit (make test p=8 ARGS='*tb_pipe*')
 make check     # GHDL analyze
 make image RE=-0.75 IM=0.1 ZOOM=4   # center and hardware zoom → sim/out/mandelbrot.png
+# sample frames, with center and zoom: images/gallery.md
 make lint      # VSG
 make fmt       # VSG --fix
 make build     # Gowin bitstream

@@ -20,7 +20,8 @@ ENTITY tb_capture IS
 	GENERIC (
 		re        : string  := "0";
 		im        : string  := "0";
-		view_zoom : natural := 0
+		view_zoom : natural := 0;
+		ppm_path  : string  := "sim/out/mandelbrot.ppm"
 	);
 END ENTITY tb_capture;
 
@@ -249,10 +250,10 @@ BEGIN
 
 		REPORT "frame ready after " & integer'image(n) & " cycles" SEVERITY note;
 
-		file_open(status, ppm, "sim/out/mandelbrot.ppm", write_mode);
+		file_open(status, ppm, ppm_path, write_mode);
 
 		IF (status /= open_ok) THEN
-			REPORT "cannot open sim/out/mandelbrot.ppm" SEVERITY failure;
+			REPORT "cannot open " & ppm_path SEVERITY failure;
 		END IF;
 
 		rd_en <= '1';
@@ -291,7 +292,7 @@ BEGIN
 
 		END LOOP;
 
-		REPORT "wrote sim/out/mandelbrot.ppm" SEVERITY note;
+		REPORT "wrote " & ppm_path SEVERITY note;
 		finish(0);
 
 	END PROCESS;
