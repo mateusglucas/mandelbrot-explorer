@@ -25,17 +25,21 @@ ARCHITECTURE sim OF tb_navigator IS
 	CONSTANT ratio_c       : signed(k - 1 DOWNTO 0) := to_signed(ratio_fp, k);
 	CONSTANT delta_c       : signed(k - 1 DOWNTO 0) := resize(resize(ratio_c, k) * delta_idx, k);
 
-	SIGNAL clk      : std_logic := '0';
-	SIGNAL rst      : std_logic;
-	SIGNAL inc_x    : std_logic;
-	SIGNAL dec_x    : std_logic;
-	SIGNAL inc_y    : std_logic;
-	SIGNAL dec_y    : std_logic;
-	SIGNAL inc_zoom : std_logic;
-	SIGNAL dec_zoom : std_logic;
-	SIGNAL center_x : signed(k - 1 DOWNTO 0);
-	SIGNAL center_y : signed(k - 1 DOWNTO 0);
-	SIGNAL zoom     : unsigned(w_zoom - 1 DOWNTO 0);
+	SIGNAL clk         : std_logic := '0';
+	SIGNAL rst         : std_logic;
+	SIGNAL inc_x       : std_logic;
+	SIGNAL dec_x       : std_logic;
+	SIGNAL inc_y       : std_logic;
+	SIGNAL dec_y       : std_logic;
+	SIGNAL inc_zoom    : std_logic;
+	SIGNAL dec_zoom    : std_logic;
+	SIGNAL load        : std_logic;
+	SIGNAL center_x_in : signed(k - 1 DOWNTO 0);
+	SIGNAL center_y_in : signed(k - 1 DOWNTO 0);
+	SIGNAL zoom_in     : unsigned(w_zoom - 1 DOWNTO 0);
+	SIGNAL center_x    : signed(k - 1 DOWNTO 0);
+	SIGNAL center_y    : signed(k - 1 DOWNTO 0);
+	SIGNAL zoom        : unsigned(w_zoom - 1 DOWNTO 0);
 
 	FUNCTION step_of (
 		CONSTANT z : natural
@@ -63,6 +67,7 @@ ARCHITECTURE sim OF tb_navigator IS
 		SIGNAL dec_y_s : OUT std_logic;
 		SIGNAL inc_z_s : OUT std_logic;
 		SIGNAL dec_z_s : OUT std_logic;
+		SIGNAL load_s  : OUT std_logic;
 		SIGNAL clk_s   : IN std_logic
 	) IS
 	BEGIN
@@ -73,6 +78,7 @@ ARCHITECTURE sim OF tb_navigator IS
 		dec_y_s	<= '0';
 		inc_z_s	<= '0';
 		dec_z_s	<= '0';
+		load_s     <= '0';
 		rst_s      <= '1';
 		tick(clk_s);
 		rst_s      <= '0';
@@ -109,19 +115,23 @@ BEGIN
 			ratio       => RATIO_C
 		)
 		PORT MAP (
-			clk      => clk,
-			rst      => rst,
-			inc_x    => inc_x,
-			dec_x    => dec_x,
-			inc_y    => inc_y,
-			dec_y    => dec_y,
-			inc_zoom => inc_zoom,
-			dec_zoom => dec_zoom,
-			center_x => center_x,
-			center_y => center_y,
-			offset_x => OPEN,
-			offset_y => OPEN,
-			zoom     => zoom
+			clk         => clk,
+			rst         => rst,
+			inc_x       => inc_x,
+			dec_x       => dec_x,
+			inc_y       => inc_y,
+			dec_y       => dec_y,
+			inc_zoom    => inc_zoom,
+			dec_zoom    => dec_zoom,
+			load        => load,
+			center_x_in => center_x_in,
+			center_y_in => center_y_in,
+			zoom_in     => zoom_in,
+			center_x    => center_x,
+			center_y    => center_y,
+			offset_x    => OPEN,
+			offset_y    => OPEN,
+			zoom        => zoom
 		);
 
 	clk <= NOT clk AFTER clk_period / 2;
@@ -136,7 +146,7 @@ BEGIN
 
 		WHILE test_suite LOOP
 
-			do_rst(rst, inc_x, dec_x, inc_y, dec_y, inc_zoom, dec_zoom, clk);
+			do_rst(rst, inc_x, dec_x, inc_y, dec_y, inc_zoom, dec_zoom, load, clk);
 
 			IF run("after_rst") THEN
 				check_equal(center_x, 0, "center_x after rst");
@@ -215,6 +225,24 @@ BEGIN
 				check_equal(to_integer(zoom), 1, "zoom advanced");
 				check_equal(center_x, step_of(0), "pan X used zoom=0");
 				check_equal(center_y, step_of(0), "pan Y used zoom=0");
+			ELSIF run("load_view") THEN
+				center_x_in <= to_signed(1000, k);
+				center_y_in <= to_signed(-200, k);
+				zoom_in     <= to_unsigned(3, w_zoom);
+				load        <= '1';
+				tick(clk);
+				load        <= '0';
+				WAIT FOR 1 ns;
+				check_equal(center_x, to_signed(1000, k), "loaded x");
+				check_equal(center_y, to_signed(-200, k), "loaded y");
+				check_equal(to_integer(zoom), 3, "loaded zoom");
+
+				inc_x <= '1';
+				tick(clk);
+				clear_cmds(inc_x, dec_x, inc_y, dec_y, inc_zoom, dec_zoom);
+				WAIT FOR 1 ns;
+				check_equal(center_x, to_signed(1000, k) + step_of(3), "pan steps from the loaded center");
+				check_equal(to_integer(zoom), 3, "zoom holds after pan");
 			END IF;
 
 		END LOOP;

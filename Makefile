@@ -103,17 +103,20 @@ serial uart:
 
 # One 320x240 frame through mandelbrot_core, colored by the palette ROM.
 # ghdl-gcc compiles the model. A frame is a few million cycles; expect several minutes.
+#   make image RE=-0.75 IM=0.1 ZOOM=4
+# ZOOM is the hardware shift, an integer from 0 to 25. RE and IM are the center.
 GHDL_IMAGE ?= ghdl-gcc
-image: $(IMAGE_PNG)
+RE   ?= 0
+IM   ?= 0
+ZOOM ?= 0
+image: $(IMAGE_DIR)/tb_capture tools/ppm_to_png.py
+	$(IMAGE_DIR)/tb_capture --ieee-asserts=disable --unbuffered -gre="$(RE)" -gim="$(IM)" -gview_zoom=$(ZOOM)
+	python3 tools/ppm_to_png.py $(IMAGE_PPM) $(IMAGE_PNG)
 
-$(IMAGE_PPM): sim/tb_capture.vhd $(GHDL_SRCS)
+$(IMAGE_DIR)/tb_capture: sim/tb_capture.vhd $(GHDL_SRCS)
 	mkdir -p $(IMAGE_DIR)
 	$(GHDL_IMAGE) -a --std=08 --workdir=$(IMAGE_DIR) $(GHDL_SRCS) sim/tb_capture.vhd
 	$(GHDL_IMAGE) -e --std=08 -O2 --workdir=$(IMAGE_DIR) -o $(IMAGE_DIR)/tb_capture tb_capture
-	$(IMAGE_DIR)/tb_capture --ieee-asserts=disable --unbuffered
-
-$(IMAGE_PNG): $(IMAGE_PPM) tools/ppm_to_png.py
-	python3 tools/ppm_to_png.py $(IMAGE_PPM) $(IMAGE_PNG)
 
 all: build flash
 

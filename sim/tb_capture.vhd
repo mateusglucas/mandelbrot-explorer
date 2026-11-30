@@ -3,8 +3,10 @@
 -- committed it, then read the framebuffer through the same port as video
 -- and color it with the palette ROM.
 --
---   ghdl -r --std=08 tb_capture
+--   ghdl -r --std=08 tb_capture -gre=-0.75 -gim=0.1 -gview_zoom=4
 -- writes sim/out/mandelbrot.ppm (ASCII P3).
+-- re/im are decimal strings for the complex center.
+-- view_zoom is the hardware shift, 0 .. zoom_max.
 
 LIBRARY ieee;
 	USE ieee.std_logic_1164.ALL;
@@ -15,6 +17,11 @@ LIBRARY ieee;
 	USE std.env.ALL;
 
 ENTITY tb_capture IS
+	GENERIC (
+		re        : string  := "0";
+		im        : string  := "0";
+		view_zoom : natural := 0
+	);
 END ENTITY tb_capture;
 
 ARCHITECTURE sim OF tb_capture IS
@@ -41,8 +48,124 @@ ARCHITECTURE sim OF tb_capture IS
 	SIGNAL rgb      : std_logic_vector(23 DOWNTO 0);
 
 	SIGNAL frame_ready : std_logic;
+	SIGNAL load_view   : std_logic := '0';
+	SIGNAL view_x      : signed(k - 1 DOWNTO 0);
+	SIGNAL view_y      : signed(k - 1 DOWNTO 0);
+	SIGNAL view_z      : unsigned(bits_of(zoom_max) - 1 DOWNTO 0);
+
+	FUNCTION parse_real (
+		s : string
+	) RETURN real IS
+
+		VARIABLE v         : real    := 0.0;
+		VARIABLE sign      : real    := 1.0;
+		VARIABLE frac      : real    := 0.1;
+		VARIABLE seen_dot  : boolean := false;
+		VARIABLE i         : integer := s'LOW;
+		VARIABLE c         : character;
+
+	BEGIN
+
+		IF (s'LENGTH = 0) THEN
+			RETURN 0.0;
+		END IF;
+
+		IF (s(i) = '-') THEN
+			sign := -1.0;
+			i    := i + 1;
+		ELSIF (s(i) = '+') THEN
+			i := i + 1;
+		END IF;
+
+		WHILE i <= s'HIGH LOOP
+
+			c := s(i);
+
+			IF (c = '.') THEN
+				seen_dot := true;
+			ELSIF (c >= '0') AND (c <= '9') THEN
+				IF seen_dot THEN
+					v    := v + REAL(CHARACTER'POS(c) - CHARACTER'POS('0')) * frac;
+					frac := frac / 10.0;
+				ELSE
+					v := v * 10.0 + REAL(CHARACTER'POS(c) - CHARACTER'POS('0'));
+				END IF;
+			ELSE
+				REPORT "coordinate must be a decimal number, got '" & s & "'" SEVERITY failure;
+			END IF;
+
+			i := i + 1;
+
+		END LOOP;
+
+		RETURN sign * v;
+
+	END FUNCTION parse_real;
+
+	-- Q4.32. Bit i has weight 2^(i-32). Magnitudes at or above 8 saturate.
+	FUNCTION real_to_q (
+		v : real
+	) RETURN signed IS
+
+		VARIABLE neg : boolean;
+		VARIABLE mag : real;
+		VARIABLE acc : signed(k - 1 DOWNTO 0);
+		VARIABLE w   : real;
+
+	BEGIN
+
+		neg := v < 0.0;
+		mag := ABS(v);
+
+		IF (mag >= 8.0) THEN
+			mag := 8.0 - 1.0 / 2.0 ** 32;
+		END IF;
+
+		mag := mag + 0.5 / 2.0 ** 32;
+
+		IF (mag >= 8.0) THEN
+			mag := 8.0 - 1.0 / 2.0 ** 32;
+		END IF;
+
+		acc := (OTHERS => '0');
+		w   := 4.0;
+
+		FOR i IN 34 DOWNTO 0 LOOP
+
+			IF (mag >= w) THEN
+				acc(i) := '1';
+				mag    := mag - w;
+			END IF;
+
+			w := w / 2.0;
+
+		END LOOP;
+
+		IF neg THEN
+			acc := -acc;
+		END IF;
+
+		RETURN acc;
+
+	END FUNCTION real_to_q;
 
 BEGIN
+
+	ASSERT view_zoom <= zoom_max
+		REPORT "view_zoom must be 0 .. zoom_max"
+		SEVERITY failure;
+
+	ASSERT real_to_q(-0.75) = signed'(x"F40000000")
+		REPORT "Q4.32 conversion of -0.75"
+		SEVERITY failure;
+
+	ASSERT real_to_q(parse_real("-0.75")) = signed'(x"F40000000")
+		REPORT "decimal parse of -0.75"
+		SEVERITY failure;
+
+	view_x <= real_to_q(parse_real(re));
+	view_y <= real_to_q(parse_real(im));
+	view_z <= to_unsigned(view_zoom, view_z'LENGTH);
 
 	clk <= NOT clk AFTER 5 ns;
 
@@ -65,7 +188,11 @@ BEGIN
 			inc_y    => inc_y,
 			dec_y    => dec_y,
 			inc_zoom => inc_zoom,
-			dec_zoom => dec_zoom,
+			dec_zoom    => dec_zoom,
+			load_view   => load_view,
+			view_x      => view_x,
+			view_y      => view_y,
+			view_zoom   => view_z,
 			zoom_out    => OPEN,
 			frame_ready => frame_ready,
 			clk_rd   => clk,
@@ -91,11 +218,14 @@ BEGIN
 
 	BEGIN
 
-		REPORT "capture started" SEVERITY note;
+		REPORT "capture re=" & re & " im=" & im & " zoom=" & integer'image(view_zoom) SEVERITY note;
 		WAIT UNTIL rising_edge(clk);
 		WAIT UNTIL rising_edge(clk);
-		rst <= '0';
-		n   := 0;
+		rst       <= '0';
+		load_view <= '1';
+		WAIT UNTIL rising_edge(clk);
+		load_view <= '0';
+		n         := 0;
 
 		LOOP
 

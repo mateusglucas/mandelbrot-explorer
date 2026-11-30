@@ -89,11 +89,13 @@ BEGIN
 			max => max
 		)
 		PORT MAP (
-			clk	=> clk,
-			rst	=> rst,
-			inc	=> inc,
-			dec	=> dec_s,
-			cnt	=> cnt
+			clk  => clk,
+			rst  => rst,
+			inc  => inc,
+			dec  => dec_s,
+			load => '0',
+			data => (OTHERS => '0'),
+			cnt  => cnt
 		);
 
 	clk <= NOT clk AFTER clk_period / 2;

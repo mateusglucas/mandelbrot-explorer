@@ -81,7 +81,9 @@ BEGIN
 			zoom      => zoom,
 			inc       => inc,
 			dec       => dec_s,
-			center	=> center
+			load      => '0',
+			center_in => (OTHERS => '0'),
+			center    => center
 		);
 
 	clk <= NOT clk AFTER clk_period / 2;
