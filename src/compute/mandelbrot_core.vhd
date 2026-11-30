@@ -42,7 +42,14 @@ ENTITY mandelbrot_core IS
 		inc_zoom	: IN    std_logic;
 		dec_zoom	: IN    std_logic;
 
-		zoom_out	: OUT   unsigned(bits_of(zoom_max) - 1 DOWNTO 0);
+		-- replace the view in one cycle; the whole frame is recomputed
+		load_view : IN    std_logic;
+		view_x    : IN    signed(k - 1 DOWNTO 0);
+		view_y    : IN    signed(k - 1 DOWNTO 0);
+		view_zoom : IN    unsigned(bits_of(zoom_max) - 1 DOWNTO 0);
+
+		zoom_out    : OUT   unsigned(bits_of(zoom_max) - 1 DOWNTO 0);
+		frame_ready : OUT   std_logic; -- previous pass is fully in memory
 
 		-- memory read port (video). Row/col are in the clk_rd domain;
 		-- offsets are synchronized across and applied by calc_addr.
@@ -117,17 +124,18 @@ BEGIN
 
 	-- any navigation change restarts the compute pipeline
 	zoom_pulse  <= inc_zoom OR dec_zoom;
-	nav_pulse   <= inc_x OR dec_x OR inc_y OR dec_y OR zoom_pulse;
+	nav_pulse   <= inc_x OR dec_x OR inc_y OR dec_y OR zoom_pulse OR load_view;
 	rst_compute <= rst OR nav_pulse;
-	-- zoom and reset invalidate every pixel; a pan reuses the frame only
-	-- when the scheduler reports it and nothing is left in the pipes
-	full_scan <= rst OR zoom_pulse;
+	-- zoom, reset, and a loaded view invalidate every pixel; a pan reuses the
+	-- frame only when the scheduler reports it and nothing is left in the pipes
+	full_scan <= rst OR zoom_pulse OR load_view;
 
-	en      <= empty;
-	load    <= empty AND valid_out;
-	capture <= en AND sched_valid;
-	idle    <= '1' WHEN (sched_done = '1') AND (outstanding = 0) ELSE
-	           '0';
+	en          <= empty;
+	load        <= empty AND valid_out;
+	capture     <= en AND sched_valid;
+	idle        <= '1' WHEN (sched_done = '1') AND (outstanding = 0) ELSE
+	               '0';
+	frame_ready <= idle;
 
 	-- store low W_DATA bits of iter (palette expects raw count)
 	wr_data <= std_logic_vector(resize(iter, w_data));
@@ -142,19 +150,23 @@ BEGIN
 			ratio       => ratio
 		)
 		PORT MAP (
-			clk      => clk,
-			rst      => rst,
-			inc_x    => inc_x,
-			dec_x    => dec_x,
-			inc_y    => inc_y,
-			dec_y    => dec_y,
-			inc_zoom => inc_zoom,
-			dec_zoom => dec_zoom,
-			center_x => center_x,
-			center_y => center_y,
-			offset_x => offset_x,
-			offset_y => offset_y,
-			zoom     => zoom
+			clk         => clk,
+			rst         => rst,
+			inc_x       => inc_x,
+			dec_x       => dec_x,
+			inc_y       => inc_y,
+			dec_y       => dec_y,
+			inc_zoom    => inc_zoom,
+			dec_zoom    => dec_zoom,
+			load        => load_view,
+			center_x_in => view_x,
+			center_y_in => view_y,
+			zoom_in     => view_zoom,
+			center_x    => center_x,
+			center_y    => center_y,
+			offset_x    => offset_x,
+			offset_y    => offset_y,
+			zoom        => zoom
 		);
 
 	zoom_out <= zoom;

@@ -210,20 +210,25 @@ BEGIN
 			ratio     => RATIO_C
 		)
 		PORT MAP (
-			clk      => clk_calc,
-			rst      => rst,
-			inc_x    => inc_x,
-			dec_x    => dec_x,
-			inc_y    => inc_y,
-			dec_y    => dec_y,
-			inc_zoom => inc_zoom,
-			dec_zoom => dec_zoom,
-			zoom_out => zoom,
-			clk_rd   => pclk,
-			rd_en    => rd_en,
-			rd_row   => rd_row,
-			rd_col   => rd_col,
-			rd_data  => rd_data
+			clk         => clk_calc,
+			rst         => rst,
+			inc_x       => inc_x,
+			dec_x       => dec_x,
+			inc_y       => inc_y,
+			dec_y       => dec_y,
+			inc_zoom    => inc_zoom,
+			dec_zoom    => dec_zoom,
+			load_view   => '0',
+			view_x      => (OTHERS => '0'),
+			view_y      => (OTHERS => '0'),
+			view_zoom   => (OTHERS => '0'),
+			zoom_out    => zoom,
+			frame_ready => OPEN,
+			clk_rd      => pclk,
+			rd_en       => rd_en,
+			rd_row      => rd_row,
+			rd_col      => rd_col,
+			rd_data     => rd_data
 		);
 
 	led(4 DOWNTO 0) <= NOT STD_LOGIC_VECTOR(resize(zoom, 5));

@@ -31,22 +31,22 @@ ARCHITECTURE sim OF tb_mandelbrot_core IS
 	CONSTANT w_col         : natural                := bits_of(res_h - 1);
 	CONSTANT ratio_c       : signed(k - 1 DOWNTO 0) := to_signed(ratio_fp, k);
 
-	SIGNAL clk      : std_logic := '0';
-	SIGNAL rst      : std_logic;
-	SIGNAL inc_x    : std_logic;
-	SIGNAL dec_x    : std_logic;
-	SIGNAL inc_y    : std_logic;
-	SIGNAL dec_y    : std_logic;
-	SIGNAL inc_zoom : std_logic;
-	SIGNAL dec_zoom : std_logic;
-	SIGNAL clk_rd   : std_logic := '0';
-	SIGNAL rd_en    : std_logic := '0';
-	SIGNAL rd_row   : unsigned(w_row - 1 DOWNTO 0);
-	SIGNAL rd_col   : unsigned(w_col - 1 DOWNTO 0);
-	SIGNAL rd_data  : std_logic_vector(w_data - 1 DOWNTO 0);
-	SIGNAL captures      : natural := 0;
-	SIGNAL sched_done_s  : std_logic;
-	SIGNAL idle_s        : std_logic;
+	SIGNAL clk          : std_logic := '0';
+	SIGNAL rst          : std_logic;
+	SIGNAL inc_x        : std_logic;
+	SIGNAL dec_x        : std_logic;
+	SIGNAL inc_y        : std_logic;
+	SIGNAL dec_y        : std_logic;
+	SIGNAL inc_zoom     : std_logic;
+	SIGNAL dec_zoom     : std_logic;
+	SIGNAL clk_rd       : std_logic := '0';
+	SIGNAL rd_en        : std_logic := '0';
+	SIGNAL rd_row       : unsigned(w_row - 1 DOWNTO 0);
+	SIGNAL rd_col       : unsigned(w_col - 1 DOWNTO 0);
+	SIGNAL rd_data      : std_logic_vector(w_data - 1 DOWNTO 0);
+	SIGNAL captures     : natural   := 0;
+	SIGNAL sched_done_s : std_logic;
+	SIGNAL idle_s       : std_logic;
 
 BEGIN
 
@@ -66,25 +66,31 @@ BEGIN
 			ratio     => RATIO_C
 		)
 		PORT MAP (
-			clk      => clk,
-			rst      => rst,
-			inc_x    => inc_x,
-			dec_x    => dec_x,
-			inc_y    => inc_y,
-			dec_y    => dec_y,
-			inc_zoom => inc_zoom,
-			dec_zoom => dec_zoom,
-			zoom_out => OPEN,
-			clk_rd   => clk_rd,
-			rd_en    => rd_en,
-			rd_row   => rd_row,
-			rd_col   => rd_col,
-			rd_data  => rd_data
+			clk         => clk,
+			rst         => rst,
+			inc_x       => inc_x,
+			dec_x       => dec_x,
+			inc_y       => inc_y,
+			dec_y       => dec_y,
+			inc_zoom    => inc_zoom,
+			dec_zoom    => dec_zoom,
+			load_view   => '0',
+			view_x      => (OTHERS => '0'),
+			view_y      => (OTHERS => '0'),
+			view_zoom   => (OTHERS => '0'),
+			zoom_out    => OPEN,
+			frame_ready => OPEN,
+			clk_rd      => clk_rd,
+			rd_en       => rd_en,
+			rd_row      => rd_row,
+			rd_col      => rd_col,
+			rd_data     => rd_data
 		);
 
 	-- Aliases have to sit after the instance they name. The copies are what
 	-- the test reads; the counter samples the aliases on the clock edge.
-	PROBE : BLOCK
+
+	PROBE : BLOCK IS
 
 		ALIAS sched_valid_i IS << SIGNAL ^.dut.sched_valid : std_logic >>;
 		ALIAS sched_done_i  IS << SIGNAL ^.dut.sched_done : std_logic >>;

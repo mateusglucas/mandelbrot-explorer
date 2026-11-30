@@ -4,3 +4,5 @@ impl/
 __pycache__/
 *.pyc
 *.cf
+sim/out/
+sim/llvm/

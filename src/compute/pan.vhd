@@ -11,12 +11,14 @@ ENTITY pan IS
 		delta     : signed         -- delta value
 	);
 	PORT (
-		clk    : IN    std_logic;
-		rst    : IN    std_logic;
-		zoom   : IN    unsigned(w_zoom - 1 DOWNTO 0);
-		inc    : IN    std_logic;
-		dec    : IN    std_logic;
-		center : OUT   signed(k - 1 DOWNTO 0)
+		clk       : IN    std_logic;
+		rst       : IN    std_logic;
+		zoom      : IN    unsigned(w_zoom - 1 DOWNTO 0);
+		inc       : IN    std_logic;
+		dec       : IN    std_logic;
+		load      : IN    std_logic;
+		center_in : IN    signed(k - 1 DOWNTO 0);
+		center    : OUT   signed(k - 1 DOWNTO 0)
 	);
 END ENTITY pan;
 
@@ -37,6 +39,8 @@ BEGIN
 		IF RISING_EDGE(clk) THEN
 			IF (rst = '1') THEN
 				center_i <= (OTHERS => '0');
+			ELSIF (load = '1') THEN
+				center_i <= center_in;
 			ELSIF (inc = '1' XOR dec = '1') THEN
 				delta_shifted := SHIFT_RIGHT(RESIZE(delta, k), TO_INTEGER(zoom));
 

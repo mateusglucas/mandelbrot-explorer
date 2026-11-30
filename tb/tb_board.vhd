@@ -38,19 +38,23 @@ BEGIN
 			ratio     => ratio_c
 		)
 		PORT MAP (
-			clk      => clk,
-			rst      => rst,
-			inc_x    => '0',
-			dec_x    => '0',
-			inc_y    => '0',
-			dec_y    => '0',
-			inc_zoom => '0',
-			dec_zoom => '0',
-			center_x => center_x,
-			center_y => center_y,
-			offset_x => OPEN,
-			offset_y => OPEN,
-			zoom     => zoom
+			clk         => clk,
+			rst         => rst,
+			inc_x       => '0',
+			dec_x       => '0',
+			inc_y       => '0',
+			dec_y       => '0',
+			inc_zoom    => '0',
+			dec_zoom    => '0',
+			load        => '0',
+			center_x_in => (OTHERS => '0'),
+			center_y_in => (OTHERS => '0'),
+			zoom_in     => (OTHERS => '0'),
+			center_x    => center_x,
+			center_y    => center_y,
+			offset_x    => OPEN,
+			offset_y    => OPEN,
+			zoom        => zoom
 		);
 
 	PROCESS IS
