@@ -99,7 +99,7 @@ serial uart:
 	./tools/uart_nav.sh $(PORT)
 
 host:
-	$(PYTHON) tools/explorer_host.py --port $(PORT)
+	$(PYTHON) tools/explorer_host.py --port $(PORT) $(HOST_ARGS)
 
 all: build flash
 
