@@ -69,9 +69,10 @@ tb_mem = lib.entity("tb_memory")
 tb_mem.add_config(name="small", generics={"MEM_SIZE": 12, "W_DATA": 3})
 
 tb_sched = lib.entity("tb_scheduler")
-tb_sched.add_config(name="3x2", generics={"RES_H": 3, "RES_V": 2})
-tb_sched.add_config(name="4x3", generics={"RES_H": 4, "RES_V": 3})
-tb_sched.add_config(name="5x5", generics={"RES_H": 5, "RES_V": 5})
+tb_sched.add_config(name="3x2", generics={"RES_H": 3, "RES_V": 2, "DELTA_IDX": 1})
+tb_sched.add_config(name="4x3", generics={"RES_H": 4, "RES_V": 3, "DELTA_IDX": 1})
+tb_sched.add_config(name="5x5", generics={"RES_H": 5, "RES_V": 5, "DELTA_IDX": 2})
+tb_sched.add_config(name="6x4_d2", generics={"RES_H": 6, "RES_V": 4, "DELTA_IDX": 2})
 
 tb_ca = lib.entity("tb_pixel_map")
 tb_ca.add_config(name="5x4_r1", generics={"RES_H": 5, "RES_V": 4, "RATIO_FP": 4096})

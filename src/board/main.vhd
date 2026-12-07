@@ -66,6 +66,7 @@ ARCHITECTURE structural OF main IS
 	SIGNAL inc_y,    dec_y    : std_logic;
 	SIGNAL inc_zoom, dec_zoom : std_logic;
 	SIGNAL cmd_reset          : std_logic;
+	SIGNAL sched_valid        : std_logic;
 
 	SIGNAL zoom      : unsigned(w_zoom - 1 DOWNTO 0);
 	SIGNAL heartbeat : unsigned(26 DOWNTO 0);
@@ -180,10 +181,11 @@ BEGIN
 			valid => rx_valid
 		);
 
+	-- parser stays in reset while the scheduler is scanning
 	CMD : ENTITY work.commands
 		PORT MAP (
 			clk      => clk_calc,
-			rst      => rst,
+			rst      => rst OR sched_valid,
 			data     => rx_data,
 			valid    => rx_valid,
 			inc_x    => inc_x,
@@ -210,20 +212,21 @@ BEGIN
 			ratio     => RATIO_C
 		)
 		PORT MAP (
-			clk      => clk_calc,
-			rst      => rst,
-			inc_x    => inc_x,
-			dec_x    => dec_x,
-			inc_y    => inc_y,
-			dec_y    => dec_y,
-			inc_zoom => inc_zoom,
-			dec_zoom => dec_zoom,
-			zoom_out => zoom,
-			clk_rd   => pclk,
-			rd_en    => rd_en,
-			rd_row   => rd_row,
-			rd_col   => rd_col,
-			rd_data  => rd_data
+			clk         => clk_calc,
+			rst         => rst,
+			inc_x       => inc_x,
+			dec_x       => dec_x,
+			inc_y       => inc_y,
+			dec_y       => dec_y,
+			inc_zoom    => inc_zoom,
+			dec_zoom    => dec_zoom,
+			sched_valid => sched_valid,
+			zoom_out    => zoom,
+			clk_rd      => pclk,
+			rd_en       => rd_en,
+			rd_row      => rd_row,
+			rd_col      => rd_col,
+			rd_data     => rd_data
 		);
 
 	led(4 DOWNTO 0) <= NOT STD_LOGIC_VECTOR(resize(zoom, 5));

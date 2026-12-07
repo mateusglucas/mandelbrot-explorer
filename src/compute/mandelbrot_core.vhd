@@ -6,8 +6,9 @@
 -- Control:
 --   en(scheduler, pixel_map) = empty
 --   load = empty AND valid_out
---   nav_pulse = OR(inc/dec) → rst of scheduler, pixel_map, iterator
---   navigator / memory write side: rst_global only
+--   rst_compute = rst OR inc_zoom OR dec_zoom (full frame)
+--   pan pulses go to the scheduler, which recomputes one strip
+--   navigator / memory write side: rst only
 --   wr_en = done
 
 LIBRARY ieee;
@@ -40,7 +41,9 @@ ENTITY mandelbrot_core IS
 		inc_zoom	: IN    std_logic;
 		dec_zoom	: IN    std_logic;
 
-		zoom_out	: OUT   unsigned(bits_of(zoom_max) - 1 DOWNTO 0);
+		-- high while a frame or a strip is being scanned
+		sched_valid : OUT   std_logic;
+		zoom_out    : OUT   unsigned(bits_of(zoom_max) - 1 DOWNTO 0);
 
 		-- memory read port (video). Row/col are in the clk_rd domain;
 		-- offsets are synchronized across and applied by calc_addr.
@@ -61,8 +64,7 @@ ARCHITECTURE structural OF mandelbrot_core IS
 	CONSTANT w_row    : natural := bits_of(res_v - 1);
 	CONSTANT w_col    : natural := bits_of(res_h - 1);
 
-	SIGNAL nav_pulse      : std_logic;
-	SIGNAL rst_compute	: std_logic;
+	SIGNAL rst_compute : std_logic;
 
 	SIGNAL center_x : signed(k - 1 DOWNTO 0);
 	SIGNAL center_y : signed(k - 1 DOWNTO 0);
@@ -85,9 +87,8 @@ ARCHITECTURE structural OF mandelbrot_core IS
 	SIGNAL empty : std_logic;
 	SIGNAL en    : std_logic;
 
-	SIGNAL row			: unsigned(w_row - 1 DOWNTO 0);
-	SIGNAL col			: unsigned(w_col - 1 DOWNTO 0);
-	SIGNAL sched_valid	: std_logic;
+	SIGNAL row : unsigned(w_row - 1 DOWNTO 0);
+	SIGNAL col : unsigned(w_col - 1 DOWNTO 0);
 
 	SIGNAL x         : signed(k - 1 DOWNTO 0);
 	SIGNAL y         : signed(k - 1 DOWNTO 0);
@@ -103,9 +104,8 @@ ARCHITECTURE structural OF mandelbrot_core IS
 
 BEGIN
 
-	-- any navigation change restarts the compute pipeline
-	nav_pulse   <= inc_x OR dec_x OR inc_y OR dec_y OR inc_zoom OR dec_zoom;
-	rst_compute <= rst OR nav_pulse;
+	-- zoom restarts a full frame; a pan is a strip inside the scheduler
+	rst_compute <= rst OR inc_zoom OR dec_zoom;
 
 	en   <= empty;
 	load <= empty AND valid_out;
@@ -142,12 +142,17 @@ BEGIN
 
 	U_SCHED : ENTITY work.scheduler
 		GENERIC MAP (
-			res_h	=> res_h,
-			res_v	=> res_v
+			res_h     => res_h,
+			res_v     => res_v,
+			delta_idx => delta_idx
 		)
 		PORT MAP (
 			clk   => clk,
 			rst   => rst_compute,
+			inc_x => inc_x,
+			dec_x => dec_x,
+			inc_y => inc_y,
+			dec_y => dec_y,
 			en    => en,
 			row   => row,
 			col   => col,
