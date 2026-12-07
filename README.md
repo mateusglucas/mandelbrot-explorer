@@ -14,7 +14,7 @@ flowchart TB
   pixel_map --> iterator --> memory --> video --> HDMI
 ```
 
-The iterator is a 4-deep recirculating pipeline (up to four pixels in flight). Any nav key restarts the scan and recomputes the whole frame. Video reads the framebuffer on the pixel clock.
+The iterator is a 4-deep recirculating pipeline (up to four pixels in flight). Reset and zoom recompute the whole frame; a pan only rescans the newly exposed strip. Video reads the framebuffer on the pixel clock.
 
 ## Navigate
 
@@ -64,7 +64,7 @@ make clean
 ## TODO
 
 - [x] Pipeline the compute path to raise `clk_calc`
-- [ ] Reuse already computed pixels on pan/zoom (only redraw the newly exposed region)
+- [x] Reuse already computed pixels on pan (only redraw the newly exposed strip)
 - [ ] Move the framebuffer to external SDRAM → higher resolution
 - [ ] Add schematic
 - [ ] Add sample images
