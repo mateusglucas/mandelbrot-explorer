@@ -114,7 +114,17 @@ tb_uart_tx = lib.entity("tb_uart_tx")
 tb_uart_tx.add_config(name="1M_100k", generics={"CLK_HZ": 1_000_000, "BAUD": 100_000})
 
 tb_dump = lib.entity("tb_frame_dump")
-tb_dump.add_config(name="tiny", generics={"MEM_SIZE": 8, "CLK_HZ": 1_000_000, "BAUD": 100_000})
+tb_dump.add_config(
+	name="tiny",
+	generics={
+		"RES_H": 4,
+		"RES_V": 3,
+		"CLK_HZ": 1_000_000,
+		"BAUD": 100_000,
+		"OFF_ROW": 1,
+		"OFF_COL": 2,
+	},
+)
 
 tb_vid = lib.entity("tb_video")
 tb_vid.add_config(name="4x3", generics={"RES_H": 4, "RES_V": 3})

@@ -48,16 +48,13 @@ ENTITY mandelbrot_core IS
 		-- stall compute while UART dumps the framebuffer (clk domain)
 		dump_active : IN    std_logic;
 
-		-- memory read port (video). Row/col are in the clk_rd domain;
+		-- memory read port (video/dump). Row/col are in the clk_rd domain;
 		-- offsets are synchronized across and applied by calc_addr.
-		-- rd_raw selects the flat dump address instead, one-cycle BRAM.
-		clk_rd      : IN    std_logic;
-		rd_en       : IN    std_logic;
-		rd_raw      : IN    std_logic;
-		rd_addr_raw : IN    unsigned(bits_of(res_h * res_v - 1) - 1 DOWNTO 0);
-		rd_row      : IN    unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
-		rd_col      : IN    unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
-		rd_data     : OUT   std_logic_vector(w_data - 1 DOWNTO 0)
+		clk_rd  : IN    std_logic;
+		rd_en   : IN    std_logic;
+		rd_row  : IN    unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
+		rd_col  : IN    unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
+		rd_data : OUT   std_logic_vector(w_data - 1 DOWNTO 0)
 	);
 END ENTITY mandelbrot_core;
 
@@ -87,9 +84,8 @@ ARCHITECTURE structural OF mandelbrot_core IS
 	SIGNAL off_stable : unsigned(w_off - 1 DOWNTO 0);
 	SIGNAL off_x_rd   : unsigned(w_col - 1 DOWNTO 0);
 	SIGNAL off_y_rd   : unsigned(w_row - 1 DOWNTO 0);
-	SIGNAL rd_addr     : unsigned(w_addr - 1 DOWNTO 0);
-	SIGNAL mem_rd_addr : unsigned(w_addr - 1 DOWNTO 0);
-	SIGNAL rst_rd     : std_logic_vector(1 DOWNTO 0);
+	SIGNAL rd_addr : unsigned(w_addr - 1 DOWNTO 0);
+	SIGNAL rst_rd  : std_logic_vector(1 DOWNTO 0);
 
 	SIGNAL empty : std_logic;
 	SIGNAL en    : std_logic;
@@ -271,8 +267,8 @@ BEGIN
 		PORT MAP (
 			clk        => clk_rd,
 			rst        => rst_rd(1),
-			en         => rd_en AND (NOT rd_raw),
-			valid_in   => rd_en AND (NOT rd_raw),
+			en         => rd_en,
+			valid_in   => rd_en,
 			row        => rd_row,
 			col        => rd_col,
 			offset_row => off_y_rd,
@@ -280,8 +276,6 @@ BEGIN
 			addr       => rd_addr,
 			valid_out  => OPEN
 		);
-
-	mem_rd_addr <= rd_addr WHEN rd_raw = '0' ELSE rd_addr_raw;
 
 	U_MEM : ENTITY work.memory
 		GENERIC MAP (
@@ -295,7 +289,7 @@ BEGIN
 			wr_data => wr_data,
 			clk_rd  => clk_rd,
 			rd_en   => rd_en,
-			rd_addr => mem_rd_addr,
+			rd_addr => rd_addr,
 			rd_data => rd_data
 		);
 

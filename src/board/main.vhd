@@ -43,7 +43,6 @@ ARCHITECTURE structural OF main IS
 	CONSTANT max_iter : natural := 255;
 	CONSTANT w_data   : natural := 8;
 	CONSTANT w_zoom   : natural := bits_of(zoom_max);
-	CONSTANT w_addr   : natural := bits_of(res_h * res_v - 1);
 	CONSTANT mem_size : natural := res_h * res_v;
 
 	COMPONENT clkdiv IS
@@ -85,8 +84,9 @@ ARCHITECTURE structural OF main IS
 	SIGNAL dump_act_calc  : std_logic_vector(1 DOWNTO 0);
 	SIGNAL rst_calc_pix   : std_logic_vector(1 DOWNTO 0);
 	SIGNAL rst_dump       : std_logic;
-	SIGNAL dump_rd_en     : std_logic;
-	SIGNAL dump_rd_addr   : unsigned(w_addr - 1 DOWNTO 0);
+	SIGNAL dump_rd_en  : std_logic;
+	SIGNAL dump_rd_row : unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
+	SIGNAL dump_rd_col : unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
 	SIGNAL tx_start       : std_logic;
 	SIGNAL tx_data        : std_logic_vector(7 DOWNTO 0);
 	SIGNAL tx_busy        : std_logic;
@@ -252,11 +252,14 @@ BEGIN
 
 	END PROCESS;
 
-	-- video yields BSRAM read while dumping (same pclk domain)
+	-- video yields BSRAM read while dumping (same pclk domain);
+	-- dump walks screen (row,col) through calc_addr + circular offsets
 	rd_en  <= dump_rd_en WHEN dump_active = '1' ELSE
 	          vid_rd_en;
-	rd_row <= vid_rd_row;
-	rd_col <= vid_rd_col;
+	rd_row <= dump_rd_row WHEN dump_active = '1' ELSE
+	          vid_rd_row;
+	rd_col <= dump_rd_col WHEN dump_active = '1' ELSE
+	          vid_rd_col;
 
 	---------------------------------------------------------------------------
 	-- UART → nav pulses + frame dump TX
@@ -291,7 +294,8 @@ BEGIN
 
 	DUMP : ENTITY work.frame_dump
 		GENERIC MAP (
-			mem_size   => MEM_SIZE,
+			res_h      => RES_H,
+			res_v      => RES_V,
 			w_data     => W_DATA,
 			gap_cycles => DUMP_GAP_CYCLES
 		)
@@ -301,7 +305,8 @@ BEGIN
 			start    => dump_start_pix,
 			active   => dump_active,
 			rd_en    => dump_rd_en,
-			rd_addr  => dump_rd_addr,
+			rd_row   => dump_rd_row,
+			rd_col   => dump_rd_col,
 			rd_data  => rd_data,
 			tx_start => tx_start,
 			tx_data  => tx_data,
@@ -349,8 +354,6 @@ BEGIN
 			dump_active => dump_act_calc(1),
 			clk_rd      => pclk,
 			rd_en       => rd_en,
-			rd_raw      => dump_active,
-			rd_addr_raw => dump_rd_addr,
 			rd_row      => rd_row,
 			rd_col      => rd_col,
 			rd_data     => rd_data

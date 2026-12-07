@@ -76,8 +76,6 @@ BEGIN
 			dump_active => dump_active,
 			clk_rd      => clk_rd,
 			rd_en       => rd_en,
-			rd_raw      => '0',
-			rd_addr_raw => (OTHERS => '0'),
 			rd_row      => rd_row,
 			rd_col      => rd_col,
 			rd_data     => rd_data
