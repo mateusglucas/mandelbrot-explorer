@@ -1,6 +1,8 @@
 -- Stream framebuffer bytes over UART (raw, row-major)
 -- Asserts active while dumping so video can release the BSRAM read port
 -- and compute can stall. Runs in the memory read-clock domain (1-cycle BRAM).
+-- gap_cycles idle clocks between bytes keep the BL616 USB-UART bridge from
+-- dropping a continuous high-rate stream.
 
 LIBRARY ieee;
 	USE ieee.std_logic_1164.ALL;
@@ -9,8 +11,9 @@ LIBRARY ieee;
 
 ENTITY frame_dump IS
 	GENERIC (
-		mem_size : natural := 76800;
-		w_data   : natural := 8
+		mem_size   : natural := 76800;
+		w_data     : natural := 8;
+		gap_cycles : natural := 75 -- ~3 bit-times @ 1 Mbaud on 25.2 MHz pclk
 	);
 	PORT (
 		clk    : IN    std_logic;
@@ -32,12 +35,13 @@ ARCHITECTURE behavioral OF frame_dump IS
 
 	CONSTANT w_addr : natural := bits_of(mem_size - 1);
 
-	TYPE state_t IS (idle, settle, issue, pipe_rd, capture, send_byte, wait_busy_hi, wait_busy_lo);
+	TYPE state_t IS (idle, settle, issue, pipe_rd, capture, send_byte, wait_busy_hi, wait_busy_lo, gap);
 
-	SIGNAL state : state_t;
-	SIGNAL addr  : unsigned(w_addr - 1 DOWNTO 0);
-	SIGNAL byte  : std_logic_vector(w_data - 1 DOWNTO 0);
-	SIGNAL act   : std_logic;
+	SIGNAL state   : state_t;
+	SIGNAL addr    : unsigned(w_addr - 1 DOWNTO 0);
+	SIGNAL byte    : std_logic_vector(w_data - 1 DOWNTO 0);
+	SIGNAL act     : std_logic;
+	SIGNAL gap_cnt : natural RANGE 0 TO gap_cycles;
 
 BEGIN
 
@@ -53,10 +57,11 @@ BEGIN
 			tx_start <= '0';
 
 			IF (rst = '1') THEN
-				state <= idle;
-				act   <= '0';
-				addr  <= (OTHERS => '0');
-				byte  <= (OTHERS => '0');
+				state   <= idle;
+				act     <= '0';
+				addr    <= (OTHERS => '0');
+				byte    <= (OTHERS => '0');
+				gap_cnt <= 0;
 			ELSE
 
 				CASE state IS
@@ -114,10 +119,24 @@ BEGIN
 							IF (addr = to_unsigned(mem_size - 1, w_addr)) THEN
 								act   <= '0';
 								state <= idle;
-							ELSE
+							ELSIF (gap_cycles = 0) THEN
 								addr  <= addr + 1;
 								state <= issue;
+							ELSE
+								addr    <= addr + 1;
+								gap_cnt <= 1;
+								state   <= gap;
 							END IF;
+						END IF;
+
+					WHEN gap =>
+
+						act <= '1';
+						IF (gap_cnt >= gap_cycles) THEN
+							gap_cnt <= 0;
+							state   <= issue;
+						ELSE
+							gap_cnt <= gap_cnt + 1;
 						END IF;
 
 				END CASE;

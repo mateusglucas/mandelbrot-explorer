@@ -16,7 +16,7 @@ OPENFPGALOADER  ?= $(HOME)/openFPGALoader/build/openFPGALoader
 BITSTREAM       ?= impl/pnr/mandelbrot_explorer.fs
 BOARD           ?= tangnano20k
 PORT            ?= /dev/ttyUSB1
-BAUD            ?= 2500000
+BAUD            ?= 1000000
 
 # análise rápida (sem IP Gowin: pll/hdmi)
 GHDL_SRCS ?= \

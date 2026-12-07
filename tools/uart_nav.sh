@@ -1,12 +1,12 @@
 #!/bin/bash
-# terminal serial para navegar o Mandelbrot (2500000 8N1)
+# terminal serial para navegar o Mandelbrot (1000000 8N1)
 # uso: ./tools/uart_nav.sh [/dev/ttyUSBx]
 # na Tang Nano 20K o UART do BL616 costuma ser ttyUSB1 (FTDI B)
 
 set -euo pipefail
 
 PORT=${1:-/dev/ttyUSB1}
-BAUD=2500000
+BAUD=1000000
 
 if [[ ! -e "$PORT" ]]; then
 	echo "porta $PORT nao existe. plugs:" >&2

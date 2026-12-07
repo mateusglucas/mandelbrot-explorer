@@ -8,7 +8,7 @@ Keys:
   e + =             zoom in
   q - _             zoom out
   r                 reset view
-  p                 save frame as PNG with FPGA palette (~0.83 s @ 900k)
+  p                 save frame as PNG with FPGA palette (~1 s @ 1 Mbaud + gaps)
   Ctrl+C            quit
 
 Usage:
@@ -32,8 +32,8 @@ from PIL import Image
 RES_H = 320
 RES_V = 240
 FRAME_BYTES = RES_H * RES_V
-BAUD = 2_500_000
-# ~7s of payload + margin for FPGA settle / USB buffering
+BAUD = 1_000_000
+# ~1 s payload + margin for FPGA settle / USB buffering
 DUMP_TIMEOUT_S = 30.0
 
 # Same stops as src/video/palette.vhd (step=8); iter 255 → black

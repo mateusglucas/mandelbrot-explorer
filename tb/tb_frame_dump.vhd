@@ -59,7 +59,7 @@ BEGIN
 
 	DUT : ENTITY work.frame_dump
 		GENERIC MAP (
-			mem_size => mem_size, w_data => w_data
+			mem_size => mem_size, w_data => w_data, gap_cycles => 0
 		)
 		PORT MAP (
 			clk      => clk,

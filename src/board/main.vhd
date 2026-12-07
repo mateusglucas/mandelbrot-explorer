@@ -1,6 +1,6 @@
 -- Board top: Tang Nano 20K (GW2AR-18C)
 --
--- clk_calc (135 MHz): UART RX @ 2.5 Mbaud → commands → mandelbrot_core
+-- clk_calc (135 MHz): UART RX @ 1 Mbaud → commands → mandelbrot_core
 -- pclk (25.2 MHz): video readout / frame dump TX (muxed BSRAM read) → HDMI
 -- Frame buffer is 320x240 BSRAM; video repeats pixels/lines 2x; dump yields video
 
@@ -32,9 +32,11 @@ ARCHITECTURE structural OF main IS
 	CONSTANT calc_odiv   : integer := 4;
 	CONSTANT clk_calc_hz : natural := 135_000_000;
 	CONSTANT clk_pix_hz  : natural := 25_200_000;
-	-- Onboard debugger is an FT2232C (3 Mbaud max). 2.5 Mbaud is the
-	-- highest standard rate under that: clk_calc/54 exact, pclk/10 is 0.8% fast.
-	CONSTANT uart_baud : natural := 2_500_000;
+	-- Onboard BL616 USB-UART (FTDI-compatible). Continuous TX above ~1 Mbaud
+	-- drops/wedges the bridge; 1 Mbaud is exact on both clocks, with idle gaps.
+	CONSTANT uart_baud      : natural := 1_000_000;
+	CONSTANT dump_gap_bits  : natural := 3;
+	CONSTANT dump_gap_cycles : natural := dump_gap_bits * (clk_pix_hz / uart_baud);
 
 	CONSTANT res_h    : natural := 320;
 	CONSTANT res_v    : natural := 240;
@@ -205,9 +207,8 @@ BEGIN
 
 	END PROCESS;
 
-	-- Only pixel-domain reset for TX/dump (calc rst was holding TX in reset
-	-- when synced poorly). 'r' still clears dump_tog on calc side.
-	rst_dump <= rst_pix;
+	-- Pixel POR, plus synced calc rst so 'r' aborts a stuck dump.
+	rst_dump <= rst_pix OR rst_calc_pix(1);
 
 	-- cmd_dump (clk_calc) → one-cycle dump_start_pix (pclk) via toggle
 	-- Do NOT clear dump_tog on rst: 1→0 would look like another dump request.
@@ -290,8 +291,9 @@ BEGIN
 
 	DUMP : ENTITY work.frame_dump
 		GENERIC MAP (
-			mem_size => MEM_SIZE,
-			w_data   => W_DATA
+			mem_size   => MEM_SIZE,
+			w_data     => W_DATA,
+			gap_cycles => DUMP_GAP_CYCLES
 		)
 		PORT MAP (
 			clk      => pclk,

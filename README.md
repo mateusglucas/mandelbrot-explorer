@@ -2,7 +2,7 @@
 
 Mandelbrot set explorer on the Tang Nano 20K (GW2AR-18).
 320×240×8 framebuffer in BSRAM, each pixel and line repeated 2× for HDMI 640×480.
-Pan and zoom over UART at 2500000 8N1 (default port `/dev/ttyUSB1`).
+Pan and zoom over UART at 1000000 8N1 (default port `/dev/ttyUSB1`).
 
 Coordinates are Q4.32 (36 bits, 4 integer). The iteration cap is 255, zoom runs from 0 to 25, and one pan step is 8 pixels. `clk_calc` is 135 MHz; the pixel clock is 25.2 MHz.
 
@@ -14,7 +14,7 @@ flowchart TB
   pixel_map --> iterator --> memory --> video --> HDMI
 ```
 
-The iterator is a 4-deep recirculating pipeline (up to four pixels in flight). Reset and zoom recompute the whole frame; a pan only rescans the newly exposed strip. Video reads the framebuffer on the pixel clock; a `p` dump takes the read port (~0.3 s at 2.5 Mbaud), so HDMI may freeze until the transfer finishes.
+The iterator is a 4-deep recirculating pipeline (up to four pixels in flight). Reset and zoom recompute the whole frame; a pan only rescans the newly exposed strip. Video reads the framebuffer on the pixel clock; a `p` dump takes the read port (~1 s at 1 Mbaud with idle gaps for the BL616 bridge), so HDMI may freeze until the transfer finishes.
 
 ## Navigate
 
@@ -30,7 +30,7 @@ For interactive nav **and** saving frames, use the host app (owns the serial por
 
 ```bash
 make host                    # or: uv run python tools/explorer_host.py
-# keys as above; p saves captures/frame_*.png with the FPGA palette (~7 s)
+# keys as above; p saves captures/frame_*.png with the FPGA palette (~1 s)
 ```
 
 `make serial` is nav-only via `screen`. Leave `screen` with Ctrl+A, then K, then y. Do not run `host` and `serial` on the same port at once.
