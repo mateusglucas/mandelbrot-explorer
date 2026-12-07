@@ -3,9 +3,9 @@
 
 Owns the serial port (do not run make serial at the same time).
 
-Every nav key is sent to the FPGA, then after a settle wait the host dumps
-the framebuffer to captures/live.png (overwritten). Optional --archive keeps
-timestamped copies too.
+Every nav key is sent to the FPGA; the host then polls 'p' until the UART
+parser accepts it (commands stay in reset while sched_valid=1), so there is
+no fixed settle sleep — pan returns as soon as the strip is done.
 
 Keys:
   w a s d / arrows  pan
@@ -37,9 +37,11 @@ RES_H = 320
 RES_V = 240
 FRAME_BYTES = RES_H * RES_V
 BAUD = 1_000_000
-# ~1 s payload + margin for FPGA settle / USB buffering
 DUMP_TIMEOUT_S = 30.0
-DEFAULT_SETTLE_S = 2.5
+# Let the scheduler assert valid after a nav pulse before the first 'p',
+# otherwise we can dump the previous frame.
+NAV_ARM_S = 0.05
+POLL_S = 0.05
 
 # Same stops as src/video/palette.vhd (step=8); iter 255 → black
 _POS = (0, 41, 108, 164, 220, 256)
@@ -90,13 +92,7 @@ def write_png(path: Path, raw: bytes) -> None:
     Image.frombytes("RGB", (RES_H, RES_V), rgb).save(path)
 
 
-def dump_frame(ser: serial.Serial) -> bytes:
-    ser.reset_input_buffer()
-    ser.write(b"p")
-    ser.flush()
-    deadline = time.monotonic() + DUMP_TIMEOUT_S
-    buf = bytearray()
-    t0 = time.monotonic()
+def _read_frame(ser: serial.Serial, buf: bytearray, deadline: float) -> bytes:
     while len(buf) < FRAME_BYTES:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
@@ -105,14 +101,56 @@ def dump_frame(ser: serial.Serial) -> bytes:
         chunk = ser.read(min(8192, FRAME_BYTES - len(buf)))
         if chunk:
             buf.extend(chunk)
-    print(f"  dump ok in {time.monotonic() - t0:.2f}s", flush=True)
     return bytes(buf)
 
 
-def save_dump(ser: serial.Serial, outdir: Path, archive: bool) -> Path | None:
+def dump_frame(ser: serial.Serial) -> bytes:
+    """Fire one 'p' and read a full frame (FPGA must already be idle)."""
+    ser.reset_input_buffer()
+    ser.write(b"p")
+    ser.flush()
+    deadline = time.monotonic() + DUMP_TIMEOUT_S
+    t0 = time.monotonic()
+    raw = _read_frame(ser, bytearray(), deadline)
+    print(f"  dump ok in {time.monotonic() - t0:.2f}s", flush=True)
+    return raw
+
+
+def dump_frame_when_ready(ser: serial.Serial, arm_s: float = NAV_ARM_S) -> bytes:
+    """After nav: poll 'p' until the FPGA accepts it (scan finished)."""
+    if arm_s > 0:
+        time.sleep(arm_s)
+    deadline = time.monotonic() + DUMP_TIMEOUT_S
+    t0 = time.monotonic()
+    buf = bytearray()
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("FPGA never ready for dump (sched still busy?)")
+        ser.reset_input_buffer()
+        ser.write(b"p")
+        ser.flush()
+        ser.timeout = min(POLL_S, remaining)
+        first = ser.read(1)
+        if first:
+            buf.extend(first)
+            break
+    raw = _read_frame(ser, buf, deadline)
+    print(f"  ready+dump in {time.monotonic() - t0:.2f}s", flush=True)
+    return raw
+
+
+def save_dump(
+    ser: serial.Serial,
+    outdir: Path,
+    archive: bool,
+    *,
+    wait_ready: bool,
+    arm_s: float,
+) -> Path | None:
     print("dumping…", flush=True)
     try:
-        raw = dump_frame(ser)
+        raw = dump_frame_when_ready(ser, arm_s) if wait_ready else dump_frame(ser)
     except TimeoutError as e:
         print(f"error: {e}", file=sys.stderr)
         return None
@@ -127,23 +165,16 @@ def save_dump(ser: serial.Serial, outdir: Path, archive: bool) -> Path | None:
     return live
 
 
-def settle_and_dump(ser: serial.Serial, outdir: Path, settle_s: float, archive: bool) -> None:
-    if settle_s > 0:
-        print(f"settling {settle_s:.1f}s…", flush=True)
-        time.sleep(settle_s)
-    save_dump(ser, outdir, archive)
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--port", default="/dev/ttyUSB1")
     ap.add_argument("--baud", type=int, default=BAUD)
     ap.add_argument("--outdir", type=Path, default=Path("captures"))
     ap.add_argument(
-        "--settle",
+        "--arm",
         type=float,
-        default=DEFAULT_SETTLE_S,
-        help="seconds to wait after nav before dump (FPGA rescan)",
+        default=NAV_ARM_S,
+        help="seconds after nav before first poll (avoid dumping the old frame)",
     )
     ap.add_argument(
         "--archive",
@@ -162,7 +193,7 @@ def main() -> int:
     print(f"opening {args.port} @ {args.baud}")
     print(
         "nav: wasd/arrows  zoom: e/q  reset: r  dump: p  quit: Ctrl+C\n"
-        f"each nav key → settle {args.settle:.1f}s → {args.outdir / 'live.png'}",
+        f"each nav key → poll until ready → {args.outdir / 'live.png'}",
         flush=True,
     )
 
@@ -172,7 +203,7 @@ def main() -> int:
     try:
         tty.setcbreak(fd)
         if not args.no_initial:
-            settle_and_dump(ser, args.outdir, args.settle, args.archive)
+            save_dump(ser, args.outdir, args.archive, wait_ready=True, arm_s=args.arm)
         while True:
             ch = sys.stdin.read(1)
             if not ch:
@@ -180,21 +211,19 @@ def main() -> int:
             if ch == "\x03":  # Ctrl+C
                 break
             if ch in ("p", "P"):
-                save_dump(ser, args.outdir, args.archive)
+                save_dump(ser, args.outdir, args.archive, wait_ready=False, arm_s=0.0)
                 continue
-            # ESC [ arrows → pass through so FPGA CSI parser sees them
             if ch == "\x1b":
                 rest = sys.stdin.read(2)
                 ser.write((ch + rest).encode("latin1"))
                 ser.flush()
-                settle_and_dump(ser, args.outdir, args.settle, args.archive)
+                save_dump(ser, args.outdir, args.archive, wait_ready=True, arm_s=args.arm)
                 continue
             if ch in NAV_CHARS:
                 ser.write(ch.encode("latin1"))
                 ser.flush()
-                settle_and_dump(ser, args.outdir, args.settle, args.archive)
+                save_dump(ser, args.outdir, args.archive, wait_ready=True, arm_s=args.arm)
                 continue
-            # ignore other keys
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
         ser.close()

@@ -30,8 +30,8 @@ For interactive nav **and** saving frames, use the host app (owns the serial por
 
 ```bash
 make host                    # or: uv run python tools/explorer_host.py
-# each nav key settles then overwrites captures/live.png (~1 s dump)
-# optional: --archive keeps frame_*.png too; --settle 4 if zoom looks stale
+# each nav key polls until the scan finishes, then overwrites captures/live.png
+# optional: --archive keeps frame_*.png too
 ```
 
 `make serial` is nav-only via `screen`. Leave `screen` with Ctrl+A, then K, then y. Do not run `host` and `serial` on the same port at once.
