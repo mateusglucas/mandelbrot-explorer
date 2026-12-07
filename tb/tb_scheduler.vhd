@@ -1,7 +1,7 @@
 -- VUnit testbench for scheduler:
 --   reset leaves (0,0) valid; column-major scan, row fastest
 --   one more en after the last pixel clears valid
---   a pan while idle and en=1 scans one delta_idx strip
+--   a pan while idle and en=1 scans the new edge: inc opens the high indices
 --   both axes: X strip (full height), then Y strip (full width)
 
 LIBRARY ieee;
@@ -310,58 +310,58 @@ BEGIN
 			ELSIF run("inc_x_strip") THEN
 				finish_frame(row, col, valid, en, clk);
 				arm('1', '0', '0', '0', valid, en, inc_x, dec_x, inc_y, dec_y, clk);
-				expect_rect(0, res_v - 1, 0, delta_idx - 1, "inc_x", row, col, valid, en, clk);
+				expect_rect(0, res_v - 1, res_h - delta_idx, res_h - 1, "inc_x", row, col, valid, en, clk);
 				end_scan(valid, en, clk);
 			ELSIF run("dec_x_strip") THEN
 				finish_frame(row, col, valid, en, clk);
 				arm('0', '1', '0', '0', valid, en, inc_x, dec_x, inc_y, dec_y, clk);
-				expect_rect(0, res_v - 1, res_h - delta_idx, res_h - 1, "dec_x", row, col, valid, en, clk);
+				expect_rect(0, res_v - 1, 0, delta_idx - 1, "dec_x", row, col, valid, en, clk);
 				end_scan(valid, en, clk);
 			ELSIF run("inc_y_strip") THEN
 				finish_frame(row, col, valid, en, clk);
 				arm('0', '0', '1', '0', valid, en, inc_x, dec_x, inc_y, dec_y, clk);
-				expect_rect(0, delta_idx - 1, 0, res_h - 1, "inc_y", row, col, valid, en, clk);
+				expect_rect(res_v - delta_idx, res_v - 1, 0, res_h - 1, "inc_y", row, col, valid, en, clk);
 				end_scan(valid, en, clk);
 			ELSIF run("dec_y_strip") THEN
 				finish_frame(row, col, valid, en, clk);
 				arm('0', '0', '0', '1', valid, en, inc_x, dec_x, inc_y, dec_y, clk);
-				expect_rect(res_v - delta_idx, res_v - 1, 0, res_h - 1, "dec_y", row, col, valid, en, clk);
+				expect_rect(0, delta_idx - 1, 0, res_h - 1, "dec_y", row, col, valid, en, clk);
 				end_scan(valid, en, clk);
 			ELSIF run("inc_x_inc_y") THEN
 				finish_frame(row, col, valid, en, clk);
 				arm('1', '0', '1', '0', valid, en, inc_x, dec_x, inc_y, dec_y, clk);
-				expect_rect(0, res_v - 1, 0, delta_idx - 1, "x then y", row, col, valid, en, clk);
+				expect_rect(0, res_v - 1, res_h - delta_idx, res_h - 1, "x then y", row, col, valid, en, clk);
 				pulse_en(en, clk);
-				expect_rect(0, delta_idx - 1, 0, res_h - 1, "y after x", row, col, valid, en, clk);
+				expect_rect(res_v - delta_idx, res_v - 1, 0, res_h - 1, "y after x", row, col, valid, en, clk);
 				end_scan(valid, en, clk);
 			ELSIF run("inc_x_dec_y") THEN
 				finish_frame(row, col, valid, en, clk);
 				arm('1', '0', '0', '1', valid, en, inc_x, dec_x, inc_y, dec_y, clk);
-				expect_rect(0, res_v - 1, 0, delta_idx - 1, "x then dec_y", row, col, valid, en, clk);
+				expect_rect(0, res_v - 1, res_h - delta_idx, res_h - 1, "x then dec_y", row, col, valid, en, clk);
 				pulse_en(en, clk);
-				expect_rect(res_v - delta_idx, res_v - 1, 0, res_h - 1, "dec_y after x", row, col, valid, en, clk);
+				expect_rect(0, delta_idx - 1, 0, res_h - 1, "dec_y after x", row, col, valid, en, clk);
 				end_scan(valid, en, clk);
 			ELSIF run("dec_x_inc_y") THEN
 				finish_frame(row, col, valid, en, clk);
 				arm('0', '1', '1', '0', valid, en, inc_x, dec_x, inc_y, dec_y, clk);
-				expect_rect(0, res_v - 1, res_h - delta_idx, res_h - 1, "dec_x then inc_y", row, col, valid, en, clk);
+				expect_rect(0, res_v - 1, 0, delta_idx - 1, "dec_x then inc_y", row, col, valid, en, clk);
 				pulse_en(en, clk);
-				expect_rect(0, delta_idx - 1, 0, res_h - 1, "inc_y after dec_x", row, col, valid, en, clk);
+				expect_rect(res_v - delta_idx, res_v - 1, 0, res_h - 1, "inc_y after dec_x", row, col, valid, en, clk);
 				end_scan(valid, en, clk);
 			ELSIF run("dec_x_dec_y") THEN
 				finish_frame(row, col, valid, en, clk);
 				arm('0', '1', '0', '1', valid, en, inc_x, dec_x, inc_y, dec_y, clk);
-				expect_rect(0, res_v - 1, res_h - delta_idx, res_h - 1, "dec_x then dec_y", row, col, valid, en, clk);
+				expect_rect(0, res_v - 1, 0, delta_idx - 1, "dec_x then dec_y", row, col, valid, en, clk);
 				pulse_en(en, clk);
-				expect_rect(res_v - delta_idx, res_v - 1, 0, res_h - 1, "dec_y after dec_x", row, col, valid, en, clk);
+				expect_rect(0, delta_idx - 1, 0, res_h - 1, "dec_y after dec_x", row, col, valid, en, clk);
 				end_scan(valid, en, clk);
 			ELSIF run("back_to_back") THEN
 				finish_frame(row, col, valid, en, clk);
 				arm('1', '0', '0', '0', valid, en, inc_x, dec_x, inc_y, dec_y, clk);
-				expect_rect(0, res_v - 1, 0, delta_idx - 1, "first pan", row, col, valid, en, clk);
+				expect_rect(0, res_v - 1, res_h - delta_idx, res_h - 1, "first pan", row, col, valid, en, clk);
 				end_scan(valid, en, clk);
 				arm('0', '0', '0', '1', valid, en, inc_x, dec_x, inc_y, dec_y, clk);
-				expect_rect(res_v - delta_idx, res_v - 1, 0, res_h - 1, "second pan", row, col, valid, en, clk);
+				expect_rect(0, delta_idx - 1, 0, res_h - 1, "second pan", row, col, valid, en, clk);
 				end_scan(valid, en, clk);
 			ELSIF run("pan_during_scan_ignored") THEN
 				inc_x <= '1';
