@@ -87,7 +87,8 @@ ARCHITECTURE structural OF mandelbrot_core IS
 	SIGNAL off_stable : unsigned(w_off - 1 DOWNTO 0);
 	SIGNAL off_x_rd   : unsigned(w_col - 1 DOWNTO 0);
 	SIGNAL off_y_rd   : unsigned(w_row - 1 DOWNTO 0);
-	SIGNAL rd_addr    : unsigned(w_addr - 1 DOWNTO 0);
+	SIGNAL rd_addr     : unsigned(w_addr - 1 DOWNTO 0);
+	SIGNAL mem_rd_addr : unsigned(w_addr - 1 DOWNTO 0);
 	SIGNAL rst_rd     : std_logic_vector(1 DOWNTO 0);
 
 	SIGNAL empty : std_logic;
@@ -280,6 +281,8 @@ BEGIN
 			valid_out  => OPEN
 		);
 
+	mem_rd_addr <= rd_addr WHEN rd_raw = '0' ELSE rd_addr_raw;
+
 	U_MEM : ENTITY work.memory
 		GENERIC MAP (
 			w_data   => w_data,
@@ -292,7 +295,7 @@ BEGIN
 			wr_data => wr_data,
 			clk_rd  => clk_rd,
 			rd_en   => rd_en,
-			rd_addr => rd_addr WHEN rd_raw = '0' ELSE rd_addr_raw,
+			rd_addr => mem_rd_addr,
 			rd_data => rd_data
 		);
 

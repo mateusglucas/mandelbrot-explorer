@@ -1,6 +1,6 @@
 -- Board top: Tang Nano 20K (GW2AR-18C)
 --
--- clk_calc (135 MHz): UART RX @ 8.4 Mbaud → commands → mandelbrot_core
+-- clk_calc (135 MHz): UART RX @ 2.5 Mbaud → commands → mandelbrot_core
 -- pclk (25.2 MHz): video readout / frame dump TX (muxed BSRAM read) → HDMI
 -- Frame buffer is 320x240 BSRAM; video repeats pixels/lines 2x; dump yields video
 
@@ -32,9 +32,9 @@ ARCHITECTURE structural OF main IS
 	CONSTANT calc_odiv   : integer := 4;
 	CONSTANT clk_calc_hz : natural := 135_000_000;
 	CONSTANT clk_pix_hz  : natural := 25_200_000;
-	-- BL616 UART spec is 10 Mbps. 8.4 Mbaud is the highest rate at or
-	-- under that: pclk/3 is exact, clk_calc/16 is 0.45% fast.
-	CONSTANT uart_baud : natural := 8_400_000;
+	-- Onboard debugger is an FT2232C (3 Mbaud max). 2.5 Mbaud is the
+	-- highest standard rate under that: clk_calc/54 exact, pclk/10 is 0.8% fast.
+	CONSTANT uart_baud : natural := 2_500_000;
 
 	CONSTANT res_h    : natural := 320;
 	CONSTANT res_v    : natural := 240;

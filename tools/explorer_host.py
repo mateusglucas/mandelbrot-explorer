@@ -32,7 +32,7 @@ from PIL import Image
 RES_H = 320
 RES_V = 240
 FRAME_BYTES = RES_H * RES_V
-BAUD = 8_400_000
+BAUD = 2_500_000
 # ~7s of payload + margin for FPGA settle / USB buffering
 DUMP_TIMEOUT_S = 30.0
 
