@@ -8,8 +8,8 @@ PACKAGE config IS
 
 	CONSTANT k           : natural := 36;
 	CONSTANT zoom_max    : natural := 25;
-	CONSTANT delta_idx_c : natural := 8; -- pan step in pixels
-	-- pixel step at zoom 0 = 4.0625/320 in Q4.32
-	CONSTANT ratio_c : signed(k - 1 DOWNTO 0) := to_signed(16#03400000#, k);
+	CONSTANT delta_idx_c : natural := 32; -- pan step in pixels (2.5% of 1280)
+	-- pixel step at zoom 0 = 4.0625/1280 in Q4.32 (exact pan step through zoom 25)
+	CONSTANT ratio_c : signed(k - 1 DOWNTO 0) := to_signed(16#00D00000#, k);
 
 END PACKAGE config;

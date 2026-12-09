@@ -1,10 +1,10 @@
 # Mandelbrot Explorer
 
 Mandelbrot set explorer on the Tang Nano 20K (GW2AR-18).
-320×240×8 framebuffer in SIP SDRAM (nand2mario controller), each pixel and line repeated 2× for HDMI 640×480.
+1280×720×8 framebuffer in SIP SDRAM (nand2mario controller), shown 1:1 as HDMI 720p30.
 Pan and zoom over UART at 115200 8N1 (default port `/dev/ttyUSB1`).
 
-Coordinates are Q4.32 (36 bits, 4 integer). The iteration cap is 255, zoom runs from 0 to 25, and one pan step is 8 pixels. `clk_calc` / SDRAM are 64.8 MHz (phase-shifted clock out); the pixel clock is 25.2 MHz.
+Coordinates are Q4.32 (36 bits, 4 integer). The iteration cap is 255, zoom runs from 0 to 25, and one pan step is 32 pixels. `clk_calc` / SDRAM are 64.8 MHz (phase-shifted clock out); the pixel clock is 37.125 MHz (720p30).
 
 ```mermaid
 flowchart TB
@@ -66,8 +66,8 @@ make clean
 
 - [x] Pipeline the compute path to raise `clk_calc`
 - [x] Reuse already computed pixels on pan (only redraw the newly exposed strip)
-- [x] Move the framebuffer to external SDRAM (320×240 bring-up; raise resolution next)
-- [ ] Bump resolution toward 1280×720@30
+- [x] Move the framebuffer to external SDRAM
+- [x] 1280×720@30 framebuffer shown 1:1
 - [ ] Add schematic
 - [ ] Add sample images
 - [ ] Load palette from an external file

@@ -110,6 +110,6 @@ tb_uart = lib.entity("tb_uart_rx")
 tb_uart.add_config(name="1M_100k", generics={"CLK_HZ": 1_000_000, "BAUD": 100_000})
 
 tb_vid = lib.entity("tb_video")
-tb_vid.add_config(name="4x3", generics={"RES_H": 4, "RES_V": 3, "H_VISIBLE": 8, "V_VISIBLE": 6})
+tb_vid.add_config(name="4x3", generics={"RES_H": 4, "RES_V": 3, "H_VISIBLE": 4, "V_VISIBLE": 3})
 
 vu.main()

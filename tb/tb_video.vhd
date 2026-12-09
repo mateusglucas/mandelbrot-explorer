@@ -42,6 +42,7 @@ ARCHITECTURE sim OF tb_video IS
 	SIGNAL rd_row  : unsigned(w_row - 1 DOWNTO 0);
 	SIGNAL rd_col  : unsigned(w_col - 1 DOWNTO 0);
 	SIGNAL req_row : unsigned(w_row - 1 DOWNTO 0);
+	SIGNAL rd_d1   : std_logic_vector(w_data - 1 DOWNTO 0);
 	SIGNAL rd_data : std_logic_vector(w_data - 1 DOWNTO 0);
 	SIGNAL rgb     : std_logic_vector(23 DOWNTO 0);
 	SIGNAL h_sync  : std_logic;
@@ -66,9 +67,11 @@ BEGIN
 			IF (rd_en = '1') THEN
 				a := TO_INTEGER(rd_row) * res_h + TO_INTEGER(rd_col);
 				IF (a < mem_size) THEN
-					rd_data <= mem(a);
+					rd_d1 <= mem(a);
 				END IF;
 			END IF;
+			-- match sdram_fb 2-cycle read latency (line_ram + byte mux)
+			rd_data <= rd_d1;
 		END IF;
 
 	END PROCESS;

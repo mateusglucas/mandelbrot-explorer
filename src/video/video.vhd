@@ -1,6 +1,6 @@
--- Video readout for a RES_H x RES_V framebuffer shown as 640x480
--- (each FB pixel/line repeated 2x). Drives sdram_fb line-buffer ports
--- (rd_col/rd_row/req_row) and emits RGB + sync aligned with palette latency.
+-- Video readout for a RES_H x RES_V framebuffer shown 1:1.
+-- Drives sdram_fb line-buffer ports (rd_col/rd_row/req_row) and
+-- emits RGB + sync aligned with palette latency.
 --
 -- Pipeline (pclk):
 --   0: vga_sync (x,y,de,hs,vs)
@@ -51,7 +51,7 @@ ARCHITECTURE structural OF video IS
 	CONSTANT w_col : natural := bits_of(res_h - 1);
 	CONSTANT w_row : natural := bits_of(res_v - 1);
 
-	SIGNAL px, py : unsigned(9 DOWNTO 0);
+	SIGNAL px, py : unsigned(10 DOWNTO 0);
 	SIGNAL de0    : std_logic;
 	SIGNAL hs0    : std_logic;
 	SIGNAL vs0    : std_logic;
@@ -88,10 +88,10 @@ BEGIN
 			y           => py
 		);
 
-	-- 2x pixel and line repeat: screen (px,py) → FB (px/2, py/2)
-	fb_x <= resize(px(9 DOWNTO 1), w_col);
-	fb_y <= resize(py(9 DOWNTO 1), w_row);
-	req_i <= (OTHERS => '0') WHEN (fb_y >= res_v - 1) ELSE resize(fb_y + 1, w_row);
+	-- 1:1 readout: screen (px,py) → FB (px, py)
+	fb_x  <= resize(px, w_col);
+	fb_y  <= resize(py, w_row);
+	req_i <= (OTHERS => '0') WHEN (py >= res_v - 1) ELSE resize(py + 1, w_row);
 
 	PROCESS (clk) IS
 	BEGIN

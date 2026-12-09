@@ -1,8 +1,8 @@
 -- Board top: Tang Nano 20K (GW2AR-18C)
 --
 -- clk_calc (64.8 MHz) + clk_sdram phase 1010: UART → commands → mandelbrot_core → sdram_fb
--- pclk (25.2 MHz): video line-buffer readout → palette → HDMI 640x480@60
--- Frame buffer is 320x240×8 in SIP SDRAM; video repeats pixels/lines 2x
+-- pclk (37.125 MHz): video line-buffer readout → palette → HDMI 1280x720@30
+-- Frame buffer is 1280x720×8 in SIP SDRAM (1:1)
 
 LIBRARY ieee;
 	USE ieee.std_logic_1164.ALL;
@@ -40,8 +40,8 @@ ARCHITECTURE structural OF main IS
 	CONSTANT calc_odiv   : integer := 16;
 	CONSTANT clk_calc_hz : natural := 64_800_000;
 
-	CONSTANT res_h    : natural := 320;
-	CONSTANT res_v    : natural := 240;
+	CONSTANT res_h    : natural := 1280;
+	CONSTANT res_v    : natural := 720;
 	CONSTANT max_iter : natural := 255;
 	CONSTANT w_data   : natural := 8;
 	CONSTANT w_zoom   : natural := bits_of(zoom_max);
@@ -122,12 +122,12 @@ BEGIN
 			lock    => lock_calc
 		);
 
-	-- 126 MHz = 5x pixel clock (VCO = 504 MHz)
+	-- 185.625 MHz = 5 * 37.125 MHz → 720p30 with the same porches as 720p60
 	PLL_SER : ENTITY work.pll
 		GENERIC MAP (
 			fclkin    => "27",
-			idiv_sel  => 2,
-			fbdiv_sel => 13,
+			idiv_sel  => 7,
+			fbdiv_sel => 54,
 			odiv_sel  => 4
 		)
 		PORT MAP (
@@ -303,7 +303,17 @@ BEGIN
 	---------------------------------------------------------------------------
 	VID : ENTITY work.video
 		GENERIC MAP (
-			res_h => RES_H, res_v => RES_V, w_data => W_DATA
+			res_h     => RES_H,
+			res_v     => RES_V,
+			w_data    => W_DATA,
+			h_visible => 1280,
+			h_fporch  => 110,
+			h_sync_w  => 40,
+			h_bporch  => 220,
+			v_visible => 720,
+			v_fporch  => 5,
+			v_sync_w  => 5,
+			v_bporch  => 20
 		)
 		PORT MAP (
 			clk     => pclk,
