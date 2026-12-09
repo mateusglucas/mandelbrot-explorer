@@ -4,7 +4,7 @@ Mandelbrot set explorer on the Tang Nano 20K (GW2AR-18).
 1280×720×8 framebuffer in SIP SDRAM (nand2mario controller), shown 1:1 as HDMI 720p30.
 Pan and zoom over UART at 115200 8N1 (default port `/dev/ttyUSB1`).
 
-Coordinates are Q4.32 (36 bits, 4 integer). The iteration cap is 255, zoom runs from 0 to 25, and one pan step is 32 pixels. `clk_calc` / SDRAM are 64.8 MHz (phase-shifted clock out); the pixel clock is 37.125 MHz (720p30).
+Coordinates are Q4.32 (36 bits, 4 integer). The iteration cap is 1023, zoom runs from 0 to 25, and one pan step is 32 pixels. `clk_calc` / SDRAM are 64.8 MHz (phase-shifted clock out); the pixel clock is 37.125 MHz (720p30).
 
 ```mermaid
 flowchart TB

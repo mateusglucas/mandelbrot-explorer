@@ -42,7 +42,7 @@ ARCHITECTURE structural OF main IS
 
 	CONSTANT res_h    : natural := 1280;
 	CONSTANT res_v    : natural := 720;
-	CONSTANT max_iter : natural := 255;
+	CONSTANT max_iter : natural := 1023;
 	CONSTANT w_data   : natural := 8;
 	CONSTANT w_zoom   : natural := bits_of(zoom_max);
 	CONSTANT w_addr   : natural := bits_of(res_h * res_v - 1);

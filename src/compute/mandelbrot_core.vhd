@@ -55,11 +55,12 @@ END ENTITY mandelbrot_core;
 
 ARCHITECTURE structural OF mandelbrot_core IS
 
-	CONSTANT w_zoom : natural := bits_of(zoom_max);
-	CONSTANT w_addr : natural := bits_of(res_h * res_v - 1);
-	CONSTANT w_iter : natural := bits_of(max_iter);
-	CONSTANT w_row  : natural := bits_of(res_v - 1);
-	CONSTANT w_col  : natural := bits_of(res_h - 1);
+	CONSTANT w_zoom     : natural := bits_of(zoom_max);
+	CONSTANT w_addr     : natural := bits_of(res_h * res_v - 1);
+	CONSTANT w_iter     : natural := bits_of(max_iter);
+	CONSTANT iter_shift : natural := maximum(0, integer(w_iter) - integer(w_data));
+	CONSTANT w_row      : natural := bits_of(res_v - 1);
+	CONSTANT w_col      : natural := bits_of(res_h - 1);
 
 	SIGNAL rst_compute : std_logic;
 
@@ -117,7 +118,7 @@ BEGIN
 				IF (done = '1' AND pending = '0') THEN
 					pending   <= '1';
 					pend_addr <= addr_out;
-					pend_data <= STD_LOGIC_VECTOR(resize(iter, w_data));
+					pend_data <= STD_LOGIC_VECTOR(resize(shift_right(iter, iter_shift), w_data));
 					wr_en_i   <= '1';
 				ELSIF (pending = '1' AND wr_ready = '1') THEN
 					-- accepted this cycle (FB latches on wr_en)
