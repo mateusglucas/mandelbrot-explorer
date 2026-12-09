@@ -34,6 +34,7 @@ GHDL_SRCS ?= \
 	src/compute/pixel_map.vhd \
 	src/compute/navigator.vhd \
 	src/compute/mandelbrot_core.vhd \
+	src/memory/line_ram.vhd \
 	src/uart/uart_rx.vhd \
 	src/uart/commands.vhd \
 	src/video/vga_sync.vhd \

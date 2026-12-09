@@ -381,16 +381,18 @@ BEGIN
 
 				pulse_en(en, clk);
 				check_equal(valid, '0', "full frame still ends once");
-			ELSIF run("pan_needs_en") THEN
+			ELSIF run("pan_while_en_low") THEN
 				finish_frame(row, col, valid, en, clk);
 				inc_x <= '1';
 				WAIT UNTIL rising_edge(clk);
 				inc_x <= '0';
 				WAIT FOR 1 ns;
-				check_equal(valid, '0', "pan with en=0 is ignored");
+				check_here(0, res_h - delta_idx, "pan arms even when en=0", row, col, valid);
 
-				pulse_en(en, clk);
-				check_equal(valid, '0', "pulse is not sticky");
+				-- holds first pixel while en=0
+				WAIT UNTIL rising_edge(clk);
+				WAIT FOR 1 ns;
+				check_here(0, res_h - delta_idx, "holds first pixel until en=1", row, col, valid);
 			ELSIF run("opposite_pulses_ignored") THEN
 				finish_frame(row, col, valid, en, clk);
 				arm('1', '1', '0', '0', valid, en, inc_x, dec_x, inc_y, dec_y, clk);

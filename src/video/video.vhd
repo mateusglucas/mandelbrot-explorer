@@ -1,13 +1,13 @@
--- Video readout for a RES_H x RES_V frame buffer shown as 640x480
--- (each FB pixel/line repeated 2x). Drives memory read ports and
--- emits RGB + sync aligned with palette latency.
+-- Video readout for a RES_H x RES_V framebuffer shown as 640x480
+-- (each FB pixel/line repeated 2x). Drives sdram_fb line-buffer ports
+-- (rd_col/rd_row/req_row) and emits RGB + sync aligned with palette latency.
 --
 -- Pipeline (pclk):
 --   0: vga_sync (x,y,de,hs,vs)
---   1: rd_row/rd_col registered
---   2-3: external calc_addr (offset, then flat address)
---   4: memory returns rd_data
---   5: palette RGB; sync delayed to match
+--   1: rd_*/req_row registered
+--   2: line buffer word
+--   3: byte select → rd_data
+--   4: palette RGB; sync delayed to match
 
 LIBRARY ieee;
 	USE ieee.std_logic_1164.ALL;
@@ -32,10 +32,11 @@ ENTITY video IS
 	PORT (
 		clk : IN    std_logic;
 		rst : IN    std_logic;
-		-- framebuffer coordinates; an external calc_addr maps them to a flat address
+		-- framebuffer coordinates for sdram_fb line buffers
 		rd_en   : OUT   std_logic;
-		rd_row  : OUT   unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
 		rd_col  : OUT   unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
+		rd_row  : OUT   unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
+		req_row : OUT   unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
 		rd_data : IN    std_logic_vector(w_data - 1 DOWNTO 0);
 		-- display
 		rgb    : OUT   std_logic_vector(23 DOWNTO 0);
@@ -47,17 +48,21 @@ END ENTITY video;
 
 ARCHITECTURE structural OF video IS
 
+	CONSTANT w_col : natural := bits_of(res_h - 1);
+	CONSTANT w_row : natural := bits_of(res_v - 1);
+
 	SIGNAL px, py : unsigned(9 DOWNTO 0);
 	SIGNAL de0    : std_logic;
 	SIGNAL hs0    : std_logic;
 	SIGNAL vs0    : std_logic;
-	-- 5 flops: row/col register + 2 of calc_addr + memory + palette
-	SIGNAL de_d : std_logic_vector(4 DOWNTO 0);
-	SIGNAL hs_d : std_logic_vector(4 DOWNTO 0);
-	SIGNAL vs_d : std_logic_vector(4 DOWNTO 0);
+	-- 4 flops: register + linebuf + byte mux + palette
+	SIGNAL de_d : std_logic_vector(3 DOWNTO 0);
+	SIGNAL hs_d : std_logic_vector(3 DOWNTO 0);
+	SIGNAL vs_d : std_logic_vector(3 DOWNTO 0);
 
-	SIGNAL fb_x  : unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
-	SIGNAL fb_y  : unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
+	SIGNAL fb_x  : unsigned(w_col - 1 DOWNTO 0);
+	SIGNAL fb_y  : unsigned(w_row - 1 DOWNTO 0);
+	SIGNAL req_i : unsigned(w_row - 1 DOWNTO 0);
 	SIGNAL iter8 : std_logic_vector(7 DOWNTO 0);
 
 BEGIN
@@ -84,27 +89,30 @@ BEGIN
 		);
 
 	-- 2x pixel and line repeat: screen (px,py) → FB (px/2, py/2)
-	fb_x <= resize(px(9 DOWNTO 1), fb_x'LENGTH);
-	fb_y <= resize(py(9 DOWNTO 1), fb_y'LENGTH);
+	fb_x <= resize(px(9 DOWNTO 1), w_col);
+	fb_y <= resize(py(9 DOWNTO 1), w_row);
+	req_i <= (OTHERS => '0') WHEN (fb_y >= res_v - 1) ELSE resize(fb_y + 1, w_row);
 
 	PROCESS (clk) IS
 	BEGIN
 
 		IF RISING_EDGE(clk) THEN
 			IF (rst = '1') THEN
-				rd_en  <= '0';
-				rd_row <= (OTHERS => '0');
-				rd_col <= (OTHERS => '0');
-				de_d   <= (OTHERS => '0');
-				hs_d   <= (OTHERS => '1');
-				vs_d   <= (OTHERS => '1');
+				rd_en   <= '0';
+				rd_col  <= (OTHERS => '0');
+				rd_row  <= (OTHERS => '0');
+				req_row <= (OTHERS => '0');
+				de_d    <= (OTHERS => '0');
+				hs_d    <= (OTHERS => '1');
+				vs_d    <= (OTHERS => '1');
 			ELSE
-				rd_en  <= '1';
-				rd_row <= fb_y;
-				rd_col <= fb_x;
-				de_d   <= de_d(3 DOWNTO 0) & de0;
-				hs_d   <= hs_d(3 DOWNTO 0) & hs0;
-				vs_d   <= vs_d(3 DOWNTO 0) & vs0;
+				rd_en   <= '1';
+				rd_col  <= fb_x;
+				rd_row  <= fb_y;
+				req_row <= req_i;
+				de_d    <= de_d(2 DOWNTO 0) & de0;
+				hs_d    <= hs_d(2 DOWNTO 0) & hs0;
+				vs_d    <= vs_d(2 DOWNTO 0) & vs0;
 			END IF;
 		END IF;
 
@@ -120,8 +128,8 @@ BEGIN
 			rgb  => rgb
 		);
 
-	h_sync <= hs_d(4);
-	v_sync <= vs_d(4);
-	de     <= de_d(4);
+	h_sync <= hs_d(3);
+	v_sync <= vs_d(3);
+	de     <= de_d(3);
 
 END ARCHITECTURE structural;

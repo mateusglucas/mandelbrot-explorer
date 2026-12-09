@@ -63,84 +63,78 @@ BEGIN
 				col_end    <= to_unsigned(res_h - 1, bits_of(res_h - 1));
 				state      <= scan;
 				next_state <= idle;
+			ELSIF (state = idle) THEN
+
+				x_changed := inc_x XOR dec_x;
+				y_changed := inc_y XOR dec_y;
+
+				IF (x_changed = '1' OR y_changed = '1') THEN
+					state <= scan;
+				ELSE
+					state <= idle;
+				END IF;
+
+				IF (x_changed = '1') THEN
+					row       <= to_unsigned(0, bits_of(res_v - 1));
+					row_start <= to_unsigned(0, bits_of(res_v - 1));
+					row_end   <= to_unsigned(res_v - 1, bits_of(res_v - 1));
+					IF (inc_x = '1') THEN
+						col     <= to_unsigned(res_h - delta_idx, bits_of(res_h - 1));
+						col_end <= to_unsigned(res_h - 1, bits_of(res_h - 1));
+					ELSE
+						col     <= to_unsigned(0, bits_of(res_h - 1));
+						col_end <= to_unsigned(delta_idx - 1, bits_of(res_h - 1));
+					END IF;
+
+					IF (y_changed = '1') THEN
+						next_state <= scan;
+
+						next_col_start <= to_unsigned(0, bits_of(res_h - 1));
+						next_col_end   <= to_unsigned(res_h - 1, bits_of(res_h - 1));
+						IF (inc_y = '1') THEN
+							next_row_start <= to_unsigned(res_v - delta_idx, bits_of(res_v - 1));
+							next_row_end   <= to_unsigned(res_v - 1, bits_of(res_v - 1));
+						ELSE
+							next_row_start <= to_unsigned(0, bits_of(res_v - 1));
+							next_row_end   <= to_unsigned(delta_idx - 1, bits_of(res_v - 1));
+						END IF;
+					ELSE
+						next_state <= idle;
+					END IF;
+				ELSIF (y_changed = '1') THEN
+					col     <= to_unsigned(0, bits_of(res_h - 1));
+					col_end <= to_unsigned(res_h - 1, bits_of(res_h - 1));
+					IF (inc_y = '1') THEN
+						row       <= to_unsigned(res_v - delta_idx, bits_of(res_v - 1));
+						row_start <= to_unsigned(res_v - delta_idx, bits_of(res_v - 1));
+						row_end   <= to_unsigned(res_v - 1, bits_of(res_v - 1));
+					ELSE
+						row       <= to_unsigned(0, bits_of(res_v - 1));
+						row_start <= to_unsigned(0, bits_of(res_v - 1));
+						row_end   <= to_unsigned(delta_idx - 1, bits_of(res_v - 1));
+					END IF;
+					next_state <= idle;
+				END IF;
+
 			ELSIF (en = '1') THEN
 
-				CASE state IS
+				IF (row = row_end) THEN
+					IF (col = col_end) THEN
+						row       <= next_row_start;
+						col       <= next_col_start;
+						row_start <= next_row_start;
+						row_end   <= next_row_end;
+						col_end   <= next_col_end;
 
-					WHEN idle =>
-
-						x_changed := inc_x XOR dec_x;
-						y_changed := inc_y XOR dec_y;
-
-						IF (x_changed = '1' OR y_changed = '1') THEN
-							state <= scan;
-						ELSE
-							state <= idle;
-						END IF;
-
-						IF (x_changed = '1') THEN
-							row       <= to_unsigned(0, bits_of(res_v - 1));
-							row_start <= to_unsigned(0, bits_of(res_v - 1));
-							row_end   <= to_unsigned(res_v - 1, bits_of(res_v - 1));
-							IF (inc_x = '1') THEN
-								col     <= to_unsigned(res_h - delta_idx, bits_of(res_h - 1));
-								col_end <= to_unsigned(res_h - 1, bits_of(res_h - 1));
-							ELSE
-								col     <= to_unsigned(0, bits_of(res_h - 1));
-								col_end <= to_unsigned(delta_idx - 1, bits_of(res_h - 1));
-							END IF;
-
-							IF (y_changed = '1') THEN
-								next_state <= scan;
-
-								next_col_start <= to_unsigned(0, bits_of(res_h - 1));
-								next_col_end   <= to_unsigned(res_h - 1, bits_of(res_h - 1));
-								IF (inc_y = '1') THEN
-									next_row_start <= to_unsigned(res_v - delta_idx, bits_of(res_v - 1));
-									next_row_end   <= to_unsigned(res_v - 1, bits_of(res_v - 1));
-								ELSE
-									next_row_start <= to_unsigned(0, bits_of(res_v - 1));
-									next_row_end   <= to_unsigned(delta_idx - 1, bits_of(res_v - 1));
-								END IF;
-							ELSE
-								next_state <= idle;
-							END IF;
-						ELSIF (y_changed = '1') THEN
-							col     <= to_unsigned(0, bits_of(res_h - 1));
-							col_end <= to_unsigned(res_h - 1, bits_of(res_h - 1));
-							IF (inc_y = '1') THEN
-								row       <= to_unsigned(res_v - delta_idx, bits_of(res_v - 1));
-								row_start <= to_unsigned(res_v - delta_idx, bits_of(res_v - 1));
-								row_end   <= to_unsigned(res_v - 1, bits_of(res_v - 1));
-							ELSE
-								row       <= to_unsigned(0, bits_of(res_v - 1));
-								row_start <= to_unsigned(0, bits_of(res_v - 1));
-								row_end   <= to_unsigned(delta_idx - 1, bits_of(res_v - 1));
-							END IF;
-							next_state <= idle;
-						END IF;
-
-					WHEN scan =>
-
-						IF (row = row_end) THEN
-							IF (col = col_end) THEN
-								row       <= next_row_start;
-								col       <= next_col_start;
-								row_start <= next_row_start;
-								row_end   <= next_row_end;
-								col_end   <= next_col_end;
-
-								state      <= next_state;
-								next_state <= idle;
-							ELSE
-								row <= row_start;
-								col <= col + 1;
-							END IF;
-						ELSE
-							row <= row + 1;
-						END IF;
-
-				END CASE;
+						state      <= next_state;
+						next_state <= idle;
+					ELSE
+						row <= row_start;
+						col <= col + 1;
+					END IF;
+				ELSE
+					row <= row + 1;
+				END IF;
 
 			END IF;
 		END IF;

@@ -1,5 +1,6 @@
 -- PLL do GW2AR-18C (rPLL)
--- CLKOUT = FCLKIN*(FBDIV_SEL+1)/(IDIV_SEL+1); VCO = CLKOUT*ODIV_SEL (deve ficar entre 500 e 1250 MHz)
+-- CLKOUT = FCLKIN*(FBDIV_SEL+1)/(IDIV_SEL+1); VCO = CLKOUT*ODIV_SEL (500–1250 MHz)
+-- CLKOUTP phase via psda_sel ("1010" = nand2mario SDRAM phase)
 
 LIBRARY ieee;
 	USE ieee.std_logic_1164.ALL;
@@ -9,12 +10,14 @@ ENTITY pll IS
 		fclkin    : string  := "27";
 		idiv_sel  : integer := 0;
 		fbdiv_sel : integer := 2;
-		odiv_sel  : integer := 8
+		odiv_sel  : integer := 8;
+		psda_sel  : string  := "0000"
 	);
 	PORT (
-		clkin  : IN    std_logic;
-		clkout : OUT   std_logic;
-		lock   : OUT   std_logic
+		clkin   : IN    std_logic;
+		clkout  : OUT   std_logic;
+		clkoutp : OUT   std_logic;
+		lock    : OUT   std_logic
 	);
 END ENTITY pll;
 
@@ -72,7 +75,8 @@ BEGIN
 			device    => "GW2AR-18C",
 			idiv_sel  => idiv_sel,
 			fbdiv_sel => fbdiv_sel,
-			odiv_sel  => odiv_sel
+			odiv_sel  => odiv_sel,
+			psda_sel  => psda_sel
 		)
 		PORT MAP (
 			clkin    => clkin,
@@ -88,7 +92,7 @@ BEGIN
 			lock     => lock,
 			clkout   => clkout,
 			clkoutd  => OPEN,
-			clkoutp  => OPEN,
+			clkoutp  => clkoutp,
 			clkoutd3 => OPEN
 		);
 

@@ -1,15 +1,11 @@
--- mandelbrot_core: fractal compute path
+-- mandelbrot_core: fractal compute path with external FB write port
 --   UART → navigator
---   scheduler → pixel_map → iterator → memory
---   video reads memory (clk_rd domain)
+--   scheduler → pixel_map → iterator → wr_* (sdram_fb / sim memory)
 --
 -- Control:
---   en(scheduler, pixel_map) = empty
---   load = empty AND valid_out
---   rst_compute = rst OR inc_zoom OR dec_zoom (full frame)
---   pan pulses go to the scheduler, which recomputes one strip
---   navigator / memory write side: rst only
---   wr_en = done
+--   en/load gated by wr_ready and pending write
+--   rst_compute = rst OR zoom (full frame); pan is a strip inside the scheduler
+--   circular offset_x/offset_y stay on the write addresses from pixel_map
 
 LIBRARY ieee;
 	USE ieee.std_logic_1164.ALL;
@@ -38,54 +34,44 @@ ENTITY mandelbrot_core IS
 		dec_x       : IN    std_logic;
 		inc_y       : IN    std_logic;
 		dec_y       : IN    std_logic;
-		inc_zoom	: IN    std_logic;
-		dec_zoom	: IN    std_logic;
+		inc_zoom    : IN    std_logic;
+		dec_zoom    : IN    std_logic;
 
 		-- high while a frame or a strip is being scanned
 		sched_valid : OUT   std_logic;
 		zoom_out    : OUT   unsigned(bits_of(zoom_max) - 1 DOWNTO 0);
 
-		-- memory read port (video). Row/col are in the clk_rd domain;
-		-- offsets are synchronized across and applied by calc_addr.
-		clk_rd  : IN    std_logic;
-		rd_en   : IN    std_logic;
-		rd_row  : IN    unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
-		rd_col  : IN    unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
-		rd_data : OUT   std_logic_vector(w_data - 1 DOWNTO 0)
+		-- circular FB offsets (same domain as writes; video/line-fill applies them)
+		offset_x : OUT   unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
+		offset_y : OUT   unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
+
+		-- external framebuffer write port (sdram_fb)
+		wr_ready : IN    std_logic;
+		wr_en    : OUT   std_logic;
+		wr_addr  : OUT   unsigned(bits_of(res_h * res_v - 1) - 1 DOWNTO 0);
+		wr_data  : OUT   std_logic_vector(w_data - 1 DOWNTO 0)
 	);
 END ENTITY mandelbrot_core;
 
 ARCHITECTURE structural OF mandelbrot_core IS
 
-	CONSTANT w_zoom   : natural := bits_of(zoom_max);
-	CONSTANT w_addr   : natural := bits_of(res_h * res_v - 1);
-	CONSTANT w_iter   : natural := bits_of(max_iter);
-	CONSTANT mem_size : natural := res_h * res_v;
-	CONSTANT w_row    : natural := bits_of(res_v - 1);
-	CONSTANT w_col    : natural := bits_of(res_h - 1);
+	CONSTANT w_zoom : natural := bits_of(zoom_max);
+	CONSTANT w_addr : natural := bits_of(res_h * res_v - 1);
+	CONSTANT w_iter : natural := bits_of(max_iter);
+	CONSTANT w_row  : natural := bits_of(res_v - 1);
+	CONSTANT w_col  : natural := bits_of(res_h - 1);
 
 	SIGNAL rst_compute : std_logic;
 
 	SIGNAL center_x : signed(k - 1 DOWNTO 0);
 	SIGNAL center_y : signed(k - 1 DOWNTO 0);
-	SIGNAL offset_x : unsigned(w_col - 1 DOWNTO 0);
-	SIGNAL offset_y : unsigned(w_row - 1 DOWNTO 0);
+	SIGNAL offset_x_i : unsigned(w_col - 1 DOWNTO 0);
+	SIGNAL offset_y_i : unsigned(w_row - 1 DOWNTO 0);
 	SIGNAL zoom     : unsigned(w_zoom - 1 DOWNTO 0);
 
-	CONSTANT w_off : natural := w_col + w_row;
-
-	SIGNAL off_src    : unsigned(w_off - 1 DOWNTO 0);
-	SIGNAL cdc1       : unsigned(w_off - 1 DOWNTO 0);
-	SIGNAL cdc2       : unsigned(w_off - 1 DOWNTO 0);
-	SIGNAL cdc3       : unsigned(w_off - 1 DOWNTO 0);
-	SIGNAL off_stable : unsigned(w_off - 1 DOWNTO 0);
-	SIGNAL off_x_rd   : unsigned(w_col - 1 DOWNTO 0);
-	SIGNAL off_y_rd   : unsigned(w_row - 1 DOWNTO 0);
-	SIGNAL rd_addr    : unsigned(w_addr - 1 DOWNTO 0);
-	SIGNAL rst_rd     : std_logic_vector(1 DOWNTO 0);
-
-	SIGNAL empty : std_logic;
-	SIGNAL en    : std_logic;
+	SIGNAL empty       : std_logic;
+	SIGNAL en          : std_logic;
+	SIGNAL sched_valid_i : std_logic;
 
 	SIGNAL row : unsigned(w_row - 1 DOWNTO 0);
 	SIGNAL col : unsigned(w_col - 1 DOWNTO 0);
@@ -100,25 +86,59 @@ ARCHITECTURE structural OF mandelbrot_core IS
 	SIGNAL iter     : unsigned(w_iter - 1 DOWNTO 0);
 	SIGNAL addr_out : unsigned(w_addr - 1 DOWNTO 0);
 
-	SIGNAL wr_data : std_logic_vector(w_data - 1 DOWNTO 0);
+	SIGNAL pending   : std_logic;
+	SIGNAL pend_addr : unsigned(w_addr - 1 DOWNTO 0);
+	SIGNAL pend_data : std_logic_vector(w_data - 1 DOWNTO 0);
+	SIGNAL wr_en_i   : std_logic;
 
 BEGIN
 
 	-- zoom restarts a full frame; a pan is a strip inside the scheduler
 	rst_compute <= rst OR inc_zoom OR dec_zoom;
 
-	en   <= empty;
-	load <= empty AND valid_out;
+	en   <= empty AND wr_ready AND (NOT pending);
+	load <= empty AND valid_out AND wr_ready AND (NOT pending);
 
-	-- store low W_DATA bits of iter (palette expects raw count)
-	wr_data <= std_logic_vector(resize(iter, w_data));
+	offset_x    <= offset_x_i;
+	offset_y    <= offset_y_i;
+	sched_valid <= sched_valid_i;
+	wr_en       <= wr_en_i;
+	wr_addr     <= pend_addr;
+	wr_data     <= pend_data;
+
+	PROCESS (clk) IS
+	BEGIN
+
+		IF RISING_EDGE(clk) THEN
+			IF (rst_compute = '1') THEN
+				pending <= '0';
+				wr_en_i <= '0';
+			ELSE
+				IF (done = '1' AND pending = '0') THEN
+					pending   <= '1';
+					pend_addr <= addr_out;
+					pend_data <= STD_LOGIC_VECTOR(resize(iter, w_data));
+					wr_en_i   <= '1';
+				ELSIF (pending = '1' AND wr_ready = '1') THEN
+					-- accepted this cycle (FB latches on wr_en)
+					pending <= '0';
+					wr_en_i <= '0';
+				ELSIF (pending = '1') THEN
+					wr_en_i <= '1';
+				ELSE
+					wr_en_i <= '0';
+				END IF;
+			END IF;
+		END IF;
+
+	END PROCESS;
 
 	U_NAV : ENTITY work.navigator
 		GENERIC MAP (
 			k           => k,
 			res_h       => res_h,
 			res_v       => res_v,
-			zoom_max	=> zoom_max,
+			zoom_max    => zoom_max,
 			delta_idx   => delta_idx,
 			ratio       => ratio
 		)
@@ -133,8 +153,8 @@ BEGIN
 			dec_zoom => dec_zoom,
 			center_x => center_x,
 			center_y => center_y,
-			offset_x => offset_x,
-			offset_y => offset_y,
+			offset_x => offset_x_i,
+			offset_y => offset_y_i,
 			zoom     => zoom
 		);
 
@@ -156,7 +176,7 @@ BEGIN
 			en    => en,
 			row   => row,
 			col   => col,
-			valid => sched_valid
+			valid => sched_valid_i
 		);
 
 	U_MAP : ENTITY work.pixel_map
@@ -171,24 +191,25 @@ BEGIN
 		PORT MAP (
 			clk           => clk,
 			rst           => rst_compute,
-			en			=> en,
-			valid_in      => sched_valid,
+			en            => en,
+			valid_in      => sched_valid_i,
 			row           => row,
 			col           => col,
 			center_x      => center_x,
 			center_y      => center_y,
-			offset_x      => offset_x,
-			offset_y      => offset_y,
+			offset_x      => offset_x_i,
+			offset_y      => offset_y_i,
 			zoom          => zoom,
 			x             => x,
 			y             => y,
 			addr          => addr,
 			valid_x       => OPEN,
 			valid_y       => OPEN,
-			valid_addr	=> OPEN,
+			valid_addr    => OPEN,
 			valid_out     => valid_out
 		);
 
+	-- pending=1 means the finished pixel is not in SDRAM yet; freeze the pipe
 	U_ITER : ENTITY work.iterator
 		GENERIC MAP (
 			k        => k,
@@ -200,6 +221,7 @@ BEGIN
 			clk      => clk,
 			rst      => rst_compute,
 			load     => load,
+			hold     => pending,
 			x_c      => x,
 			y_c      => y,
 			addr     => addr,
@@ -207,85 +229,6 @@ BEGIN
 			iter     => iter,
 			addr_out => addr_out,
 			empty    => empty
-		);
-
-	-- offsets move on clk; the read address is consumed on clk_rd.
-	-- Keep a sample only when two consecutive copies agree, and apply it
-	-- when the scan returns to (0,0), so one frame never mixes two offsets.
-	off_src <= offset_y & offset_x;
-
-	PROCESS (clk_rd, rst) IS
-	BEGIN
-
-		IF (rst = '1') THEN
-			rst_rd <= "11";
-		ELSIF RISING_EDGE(clk_rd) THEN
-			rst_rd <= rst_rd(0) & '0';
-		END IF;
-
-	END PROCESS;
-
-	PROCESS (clk_rd) IS
-	BEGIN
-
-		IF RISING_EDGE(clk_rd) THEN
-			IF (rst_rd(1) = '1') THEN
-				cdc1       <= (OTHERS => '0');
-				cdc2       <= (OTHERS => '0');
-				cdc3       <= (OTHERS => '0');
-				off_stable <= (OTHERS => '0');
-				off_x_rd   <= (OTHERS => '0');
-				off_y_rd   <= (OTHERS => '0');
-			ELSE
-				cdc1 <= off_src;
-				cdc2 <= cdc1;
-				cdc3 <= cdc2;
-
-				IF (cdc2 = cdc3) THEN
-					off_stable <= cdc2;
-				END IF;
-
-				IF ((rd_row = 0) AND (rd_col = 0)) THEN
-					off_x_rd <= off_stable(w_col - 1 DOWNTO 0);
-					off_y_rd <= off_stable(w_off - 1 DOWNTO w_col);
-				END IF;
-			END IF;
-		END IF;
-
-	END PROCESS;
-
-	U_RD_ADDR : ENTITY work.calc_addr
-		GENERIC MAP (
-			res_h => res_h,
-			res_v => res_v
-		)
-		PORT MAP (
-			clk        => clk_rd,
-			rst        => rst_rd(1),
-			en         => rd_en,
-			valid_in   => rd_en,
-			row        => rd_row,
-			col        => rd_col,
-			offset_row => off_y_rd,
-			offset_col => off_x_rd,
-			addr       => rd_addr,
-			valid_out  => OPEN
-		);
-
-	U_MEM : ENTITY work.memory
-		GENERIC MAP (
-			w_data   => w_data,
-			mem_size => MEM_SIZE
-		)
-		PORT MAP (
-			clk_wr  => clk,
-			wr_en   => done,
-			wr_addr => addr_out,
-			wr_data => wr_data,
-			clk_rd  => clk_rd,
-			rd_en   => rd_en,
-			rd_addr => rd_addr,
-			rd_data => rd_data
 		);
 
 END ARCHITECTURE structural;
