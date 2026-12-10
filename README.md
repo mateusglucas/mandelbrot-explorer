@@ -4,6 +4,10 @@ Mandelbrot set explorer on the Tang Nano 20K (GW2AR-18).
 320×240×8 framebuffer in BSRAM, each pixel and line repeated 2× for HDMI 640×480.
 Pan and zoom over UART at 115200 8N1 (default port `/dev/ttyUSB1`).
 
+<p align="center">
+  <img src="captures/seahorse.gif" alt="Zoom toward Seahorse Valley">
+</p>
+
 Coordinates are Q4.32 (36 bits, 4 integer). The iteration cap is 255, zoom runs from 0 to 25, and one pan step is 8 pixels. `clk_calc` is 135 MHz; the pixel clock is 25.2 MHz.
 
 ```mermaid
@@ -15,6 +19,21 @@ flowchart TB
 ```
 
 The iterator is a 4-deep recirculating pipeline (up to four pixels in flight). Reset and zoom recompute the whole frame; a pan only rescans the newly exposed strip. Video reads the framebuffer on the pixel clock.
+
+## Gallery
+
+320×240, `max_iter = 255`.
+
+<div align="center">
+
+| | | |
+| :---: | :---: | :---: |
+| ![](captures/snowflake.png) | ![](captures/minibrot_deep.png) | ![](captures/spiral.png) |
+| `(0.42451, -0.20753)` · zoom 10 | `(-1.78111, -0.00001)` · zoom 12 | `(-0.77116, -0.11535)` · zoom 11 |
+| ![](captures/sun.png) | ![](captures/filaments.png) | ![](captures/minibrot.png) |
+| `(0.01888, -0.65829)` · zoom 8 | `(0.35631, -0.64876)` · zoom 7 | `(-1.76878, -0.00174)` · zoom 5 |
+
+</div>
 
 ## Navigate
 
@@ -67,6 +86,6 @@ make clean
 - [x] Reuse already computed pixels on pan (only redraw the newly exposed strip)
 - [ ] Move the framebuffer to external SDRAM → higher resolution
 - [ ] Add schematic
-- [ ] Add sample images
+- [x] Add sample images
 - [ ] Load palette from an external file
 - [ ] Parameterize video timing and FB→screen scale
