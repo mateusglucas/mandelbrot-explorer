@@ -9,7 +9,7 @@
 --   rst_compute = rst OR inc_zoom OR dec_zoom (full frame)
 --   pan pulses go to the scheduler, which recomputes one strip
 --   navigator / memory write side: rst only
---   wr_en = done
+--   wr_en = iter done
 
 LIBRARY ieee;
 	USE ieee.std_logic_1164.ALL;
@@ -41,9 +41,8 @@ ENTITY mandelbrot_core IS
 		inc_zoom	: IN    std_logic;
 		dec_zoom	: IN    std_logic;
 
-		-- high while a frame or a strip is being scanned
-		sched_valid : OUT   std_logic;
-		zoom_out    : OUT   unsigned(bits_of(zoom_max) - 1 DOWNTO 0);
+		-- high when scheduler is idle (done scanning)
+		sched_done : OUT   std_logic;
 
 		-- memory read port (video). Row/col are in the clk_rd domain;
 		-- offsets are synchronized across and applied by calc_addr.
@@ -87,18 +86,19 @@ ARCHITECTURE structural OF mandelbrot_core IS
 	SIGNAL empty : std_logic;
 	SIGNAL en    : std_logic;
 
-	SIGNAL row : unsigned(w_row - 1 DOWNTO 0);
-	SIGNAL col : unsigned(w_col - 1 DOWNTO 0);
+	SIGNAL row         : unsigned(w_row - 1 DOWNTO 0);
+	SIGNAL col         : unsigned(w_col - 1 DOWNTO 0);
+	SIGNAL sched_valid : std_logic;
 
 	SIGNAL x         : signed(k - 1 DOWNTO 0);
 	SIGNAL y         : signed(k - 1 DOWNTO 0);
 	SIGNAL addr      : unsigned(w_addr - 1 DOWNTO 0);
 	SIGNAL valid_out : std_logic;
 
-	SIGNAL load     : std_logic;
-	SIGNAL done     : std_logic;
-	SIGNAL iter     : unsigned(w_iter - 1 DOWNTO 0);
-	SIGNAL addr_out : unsigned(w_addr - 1 DOWNTO 0);
+	SIGNAL load      : std_logic;
+	SIGNAL iter_done : std_logic;
+	SIGNAL iter      : unsigned(w_iter - 1 DOWNTO 0);
+	SIGNAL addr_out  : unsigned(w_addr - 1 DOWNTO 0);
 
 	SIGNAL wr_data : std_logic_vector(w_data - 1 DOWNTO 0);
 
@@ -115,12 +115,10 @@ BEGIN
 
 	U_NAV : ENTITY work.navigator
 		GENERIC MAP (
-			k           => k,
-			res_h       => res_h,
-			res_v       => res_v,
-			zoom_max	=> zoom_max,
-			delta_idx   => delta_idx,
-			ratio       => ratio
+			k         => k,
+			zoom_max  => zoom_max,
+			delta_idx => delta_idx,
+			ratio     => ratio
 		)
 		PORT MAP (
 			clk      => clk,
@@ -133,12 +131,29 @@ BEGIN
 			dec_zoom => dec_zoom,
 			center_x => center_x,
 			center_y => center_y,
-			offset_x => offset_x,
-			offset_y => offset_y,
 			zoom     => zoom
 		);
 
-	zoom_out <= zoom;
+	U_MEM_OFF : ENTITY work.memory_offset
+		GENERIC MAP (
+			res_h     => res_h,
+			res_v     => res_v,
+			delta_idx => delta_idx
+		)
+		PORT MAP (
+			clk      => clk,
+			rst      => rst,
+			inc_x    => inc_x,
+			dec_x    => dec_x,
+			inc_y    => inc_y,
+			dec_y    => dec_y,
+			inc_zoom => inc_zoom,
+			dec_zoom => dec_zoom,
+			offset_x => offset_x,
+			offset_y => offset_y
+		);
+
+	sched_done <= NOT sched_valid;
 
 	U_SCHED : ENTITY work.scheduler
 		GENERIC MAP (
@@ -203,7 +218,7 @@ BEGIN
 			x_c      => x,
 			y_c      => y,
 			addr     => addr,
-			done     => done,
+			done     => iter_done,
 			iter     => iter,
 			addr_out => addr_out,
 			empty    => empty
@@ -279,7 +294,7 @@ BEGIN
 		)
 		PORT MAP (
 			clk_wr  => clk,
-			wr_en   => done,
+			wr_en   => iter_done,
 			wr_addr => addr_out,
 			wr_data => wr_data,
 			clk_rd  => clk_rd,

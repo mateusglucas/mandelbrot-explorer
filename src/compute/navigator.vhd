@@ -1,7 +1,5 @@
--- navigator: pan X/Y + zoom counter + circular pixel offsets
+-- navigator: pan X/Y + zoom counter
 -- Pan coordinate step is RATIO * DELTA_IDX, shared by both axes.
--- offset_x / offset_y step by DELTA_IDX pixels and wrap at the resolution.
--- A zoom pulse clears both offsets.
 -- Exact pan reuse up to ZOOM_MAX requires RATIO * DELTA_IDX divisible by 2**ZOOM_MAX.
 
 LIBRARY ieee;
@@ -11,12 +9,10 @@ LIBRARY ieee;
 
 ENTITY navigator IS
 	GENERIC (
-		k           : natural := 36;
-		res_h       : natural := 320;
-		res_v       : natural := 240;
-		zoom_max	: natural := 31;
-		delta_idx   : natural := 8; -- pan step in pixels
-		ratio       : signed        -- coord units per pixel at zoom=0
+		k         : natural := 36;
+		zoom_max  : natural := 31;
+		delta_idx : natural := 8; -- pan step in pixels
+		ratio     : signed        -- coord units per pixel at zoom=0
 	);
 	PORT (
 		clk      : IN    std_logic;
@@ -29,8 +25,6 @@ ENTITY navigator IS
 		dec_zoom : IN    std_logic;
 		center_x : OUT   signed(k - 1 DOWNTO 0);
 		center_y : OUT   signed(k - 1 DOWNTO 0);
-		offset_x : OUT   unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
-		offset_y : OUT   unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
 		zoom     : OUT   unsigned(bits_of(zoom_max) - 1 DOWNTO 0)
 	);
 END ENTITY navigator;
@@ -91,36 +85,6 @@ BEGIN
 			inc       => inc_y,
 			dec       => dec_y,
 			center	=> center_y
-		);
-
-	U_OFF_X : ENTITY work.idx_offset
-		GENERIC MAP (
-			res       => res_h,
-			delta_idx => delta_idx
-		)
-		PORT MAP (
-			clk      => clk,
-			rst      => rst,
-			zoom_inc => inc_zoom,
-			zoom_dec => dec_zoom,
-			idx_inc  => inc_x,
-			idx_dec  => dec_x,
-			offset   => offset_x
-		);
-
-	U_OFF_Y : ENTITY work.idx_offset
-		GENERIC MAP (
-			res       => res_v,
-			delta_idx => delta_idx
-		)
-		PORT MAP (
-			clk      => clk,
-			rst      => rst,
-			zoom_inc => inc_zoom,
-			zoom_dec => dec_zoom,
-			idx_inc  => inc_y,
-			idx_dec  => dec_y,
-			offset   => offset_y
 		);
 
 END ARCHITECTURE structural;

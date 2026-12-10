@@ -10,15 +10,23 @@ Pan and zoom over UART at 115200 8N1 (default port `/dev/ttyUSB1`).
 
 Coordinates are Q4.32 (36 bits, 4 integer). The iteration cap is 255, zoom runs from 0 to 25, and one pan step is 8 pixels. `clk_calc` is 135 MHz; the pixel clock is 25.2 MHz.
 
-```mermaid
-flowchart TB
-  UART --> commands --> navigator
-  navigator -->|"center, zoom"| pixel_map
-  scheduler -->|"row, col"| pixel_map
-  pixel_map --> iterator --> memory --> video --> HDMI
-```
-
 The iterator is a 4-deep recirculating pipeline (up to four pixels in flight). Reset and zoom recompute the whole frame; a pan only rescans the newly exposed strip. Video reads the framebuffer on the pixel clock.
+
+## Schematic
+
+Block diagrams. Full resolution: [core](docs/schematic_core.jpg), [video](docs/schematic_video.jpg), [PDF](docs/schematic.pdf).
+
+Core datapath (UART → navigator → pixel map → iterator → memory):
+
+<p align="center">
+  <img src="docs/schematic_core.jpg" alt="Mandelbrot core datapath schematic" width="100%">
+</p>
+
+Video path (framebuffer → palette → TMDS → HDMI):
+
+<p align="center">
+  <img src="docs/schematic_video.jpg" alt="Video output path schematic" width="100%">
+</p>
 
 ## Gallery
 
@@ -85,7 +93,7 @@ make clean
 - [x] Pipeline the compute path to raise `clk_calc`
 - [x] Reuse already computed pixels on pan (only redraw the newly exposed strip)
 - [ ] Move the framebuffer to external SDRAM → higher resolution
-- [ ] Add schematic
+- [x] Add schematic
 - [x] Add sample images
 - [ ] Load palette from an external file
 - [ ] Parameterize video timing and FB→screen scale

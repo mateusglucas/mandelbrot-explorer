@@ -119,8 +119,6 @@ BEGIN
 			dec_zoom => dec_zoom,
 			center_x => center_x,
 			center_y => center_y,
-			offset_x => OPEN,
-			offset_y => OPEN,
 			zoom     => zoom
 		);
 

@@ -29,6 +29,7 @@ GHDL_SRCS ?= \
 	src/compute/idx_to_coord.vhd \
 	src/compute/pan.vhd \
 	src/compute/idx_offset.vhd \
+	src/compute/memory_offset.vhd \
 	src/compute/memory.vhd \
 	src/compute/scheduler.vhd \
 	src/compute/pixel_map.vhd \
@@ -36,9 +37,10 @@ GHDL_SRCS ?= \
 	src/compute/mandelbrot_core.vhd \
 	src/uart/uart_rx.vhd \
 	src/uart/commands.vhd \
+	src/uart/uart.vhd \
 	src/video/vga_sync.vhd \
 	src/video/palette.vhd \
-	src/video/video.vhd
+	src/video/vga.vhd
 
 UV ?= uv
 PYTHON ?= $(UV) run python

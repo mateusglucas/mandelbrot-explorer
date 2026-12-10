@@ -89,7 +89,7 @@ BEGIN
 			valid_out  => OPEN
 		);
 
-	DUT : ENTITY work.video
+	DUT : ENTITY work.vga
 		GENERIC MAP (
 			res_h     => res_h,
 			res_v     => res_v,

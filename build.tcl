@@ -12,6 +12,7 @@ add_file src/compute/iterator.vhd
 add_file src/compute/idx_to_coord.vhd
 add_file src/compute/pan.vhd
 add_file src/compute/idx_offset.vhd
+add_file src/compute/memory_offset.vhd
 add_file src/compute/memory.vhd
 add_file src/compute/scheduler.vhd
 add_file src/compute/pixel_map.vhd
@@ -19,11 +20,13 @@ add_file src/compute/navigator.vhd
 add_file src/compute/mandelbrot_core.vhd
 add_file src/uart/uart_rx.vhd
 add_file src/uart/commands.vhd
+add_file src/uart/uart.vhd
 add_file src/video/vga_sync.vhd
 add_file src/video/palette.vhd
-add_file src/video/video.vhd
+add_file src/video/vga.vhd
 add_file src/video/tmds_encoder.vhd
 add_file src/video/hdmi_tx.vhd
+add_file src/video/video.vhd
 add_file src/board/pll.vhd
 add_file src/board/main.vhd
 add_file src/board/mandelbrot.cst

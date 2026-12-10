@@ -61,21 +61,20 @@ BEGIN
 			ratio    => RATIO_C
 		)
 		PORT MAP (
-			clk         => clk,
-			rst         => rst,
-			inc_x       => inc_x,
-			dec_x       => dec_x,
-			inc_y       => inc_y,
-			dec_y       => dec_y,
-			inc_zoom    => inc_zoom,
-			dec_zoom    => dec_zoom,
-			sched_valid => OPEN,
-			zoom_out    => OPEN,
-			clk_rd      => clk_rd,
-			rd_en       => rd_en,
-			rd_row      => rd_row,
-			rd_col      => rd_col,
-			rd_data     => rd_data
+			clk        => clk,
+			rst        => rst,
+			inc_x      => inc_x,
+			dec_x      => dec_x,
+			inc_y      => inc_y,
+			dec_y      => dec_y,
+			inc_zoom   => inc_zoom,
+			dec_zoom   => dec_zoom,
+			sched_done => OPEN,
+			clk_rd     => clk_rd,
+			rd_en      => rd_en,
+			rd_row     => rd_row,
+			rd_col     => rd_col,
+			rd_data    => rd_data
 		);
 
 	MAIN : PROCESS IS

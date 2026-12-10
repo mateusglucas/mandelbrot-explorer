@@ -35,7 +35,6 @@ ARCHITECTURE structural OF main IS
 	CONSTANT res_v    : natural := 240;
 	CONSTANT max_iter : natural := 255;
 	CONSTANT w_data   : natural := 8;
-	CONSTANT w_zoom   : natural := bits_of(zoom_max);
 
 	COMPONENT clkdiv IS
 		GENERIC (
@@ -60,26 +59,18 @@ ARCHITECTURE structural OF main IS
 	SIGNAL rst_pix_sync : std_logic_vector(1 DOWNTO 0);
 	SIGNAL rst_pix      : std_logic;
 
-	SIGNAL rx_data            : std_logic_vector(7 DOWNTO 0);
-	SIGNAL rx_valid           : std_logic;
 	SIGNAL inc_x,    dec_x    : std_logic;
 	SIGNAL inc_y,    dec_y    : std_logic;
 	SIGNAL inc_zoom, dec_zoom : std_logic;
 	SIGNAL cmd_reset          : std_logic;
-	SIGNAL sched_valid        : std_logic;
+	SIGNAL sched_done         : std_logic;
 
-	SIGNAL zoom      : unsigned(w_zoom - 1 DOWNTO 0);
 	SIGNAL heartbeat : unsigned(26 DOWNTO 0);
 
 	SIGNAL rd_en   : std_logic;
 	SIGNAL rd_row  : unsigned(bits_of(res_v - 1) - 1 DOWNTO 0);
 	SIGNAL rd_col  : unsigned(bits_of(res_h - 1) - 1 DOWNTO 0);
 	SIGNAL rd_data : std_logic_vector(w_data - 1 DOWNTO 0);
-
-	SIGNAL rgb    : std_logic_vector(23 DOWNTO 0);
-	SIGNAL h_sync : std_logic;
-	SIGNAL v_sync : std_logic;
-	SIGNAL de     : std_logic;
 
 BEGIN
 
@@ -170,24 +161,16 @@ BEGIN
 	---------------------------------------------------------------------------
 	-- UART → nav pulses
 	---------------------------------------------------------------------------
-	RX : ENTITY work.uart_rx
+	U_UART : ENTITY work.uart
 		GENERIC MAP (
-			clk_hz => CLK_CALC_HZ, baud => 115_200
+			clk_hz => CLK_CALC_HZ,
+			baud   => 115_200
 		)
 		PORT MAP (
-			clk   => clk_calc,
-			rx    => uart_rx,
-			data  => rx_data,
-			valid => rx_valid
-		);
-
-	-- parser stays in reset while the scheduler is scanning
-	CMD : ENTITY work.commands
-		PORT MAP (
 			clk      => clk_calc,
-			rst      => rst OR sched_valid,
-			data     => rx_data,
-			valid    => rx_valid,
+			rst      => rst,
+			en       => sched_done,
+			rx       => uart_rx,
 			inc_x    => inc_x,
 			dec_x    => dec_x,
 			inc_y    => inc_y,
@@ -212,59 +195,46 @@ BEGIN
 			ratio     => RATIO_C
 		)
 		PORT MAP (
-			clk         => clk_calc,
-			rst         => rst,
-			inc_x       => inc_x,
-			dec_x       => dec_x,
-			inc_y       => inc_y,
-			dec_y       => dec_y,
-			inc_zoom    => inc_zoom,
-			dec_zoom    => dec_zoom,
-			sched_valid => sched_valid,
-			zoom_out    => zoom,
-			clk_rd      => pclk,
-			rd_en       => rd_en,
-			rd_row      => rd_row,
-			rd_col      => rd_col,
-			rd_data     => rd_data
+			clk        => clk_calc,
+			rst        => rst,
+			inc_x      => inc_x,
+			dec_x      => dec_x,
+			inc_y      => inc_y,
+			dec_y      => dec_y,
+			inc_zoom   => inc_zoom,
+			dec_zoom   => dec_zoom,
+			sched_done => sched_done,
+			clk_rd     => pclk,
+			rd_en      => rd_en,
+			rd_row     => rd_row,
+			rd_col     => rd_col,
+			rd_data    => rd_data
 		);
 
-	led(4 DOWNTO 0) <= NOT STD_LOGIC_VECTOR(resize(zoom, 5));
+	led(4 DOWNTO 0) <= (OTHERS => '1');
 	led(5)          <= NOT heartbeat(26);
 
 	---------------------------------------------------------------------------
-	-- video + HDMI
+	-- video (VGA + HDMI)
 	---------------------------------------------------------------------------
 	VID : ENTITY work.video
 		GENERIC MAP (
-			res_h => RES_H, res_v => RES_V, w_data => W_DATA
+			res_h  => RES_H,
+			res_v  => RES_V,
+			w_data => W_DATA
 		)
 		PORT MAP (
-			clk     => pclk,
-			rst     => rst_pix,
-			rd_en   => rd_en,
-			rd_row  => rd_row,
-			rd_col  => rd_col,
-			rd_data => rd_data,
-			rgb     => rgb,
-			h_sync  => h_sync,
-			v_sync  => v_sync,
-			de      => de
-		);
-
-	HDMI : ENTITY work.hdmi_tx
-		PORT MAP (
-			pclk          => pclk,
-			sclk          => clk_ser,
-			rst           => rst_pix,
-			rgb           => rgb,
-			de			=> de,
-			h_sync		=> h_sync,
-			v_sync		=> v_sync,
-			tmds_clk_p	=> tmds_clk_p,
-			tmds_clk_n	=> tmds_clk_n,
-			tmds_d_p      => tmds_d_p,
-			tmds_d_n      => tmds_d_n
+			pclk       => pclk,
+			sclk       => clk_ser,
+			rst        => rst_pix,
+			rd_en      => rd_en,
+			rd_row     => rd_row,
+			rd_col     => rd_col,
+			rd_data    => rd_data,
+			tmds_clk_p => tmds_clk_p,
+			tmds_clk_n => tmds_clk_n,
+			tmds_d_p   => tmds_d_p,
+			tmds_d_n   => tmds_d_n
 		);
 
 END ARCHITECTURE structural;
