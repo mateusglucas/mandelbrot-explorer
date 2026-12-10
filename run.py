@@ -101,6 +101,10 @@ tb_nav.add_config(name="z5_d256", generics={"ZOOM_MAX": 5, "RATIO_FP": 256})
 tb_nav.add_config(name="z10_r1024", generics={"ZOOM_MAX": 10, "RATIO_FP": 1024})
 tb_nav.add_config(name="z8_d256", generics={"ZOOM_MAX": 8, "RATIO_FP": 256})
 
+tb_off = lib.entity("tb_memory_offset")
+tb_off.add_config(name="10x8_d3", generics={"RES_H": 10, "RES_V": 8, "DELTA_IDX": 3})
+tb_off.add_config(name="320x240_d8", generics={"RES_H": 320, "RES_V": 240, "DELTA_IDX": 8})
+
 tb_mb = lib.entity("tb_mandelbrot_core")
 tb_mb.add_config(name="4x3", generics={"RES_H": 4, "RES_V": 3, "MAX_ITER": 16})
 
@@ -109,6 +113,9 @@ tb_cmd.add_config(name="default")
 
 tb_uart = lib.entity("tb_uart_rx")
 tb_uart.add_config(name="1M_100k", generics={"CLK_HZ": 1_000_000, "BAUD": 100_000})
+
+tb_uart_top = lib.entity("tb_uart")
+tb_uart_top.add_config(name="1M_100k", generics={"CLK_HZ": 1_000_000, "BAUD": 100_000})
 
 tb_vid = lib.entity("tb_video")
 tb_vid.add_config(name="4x3", generics={"RES_H": 4, "RES_V": 3})
